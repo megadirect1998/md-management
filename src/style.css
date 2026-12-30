@@ -6,7 +6,6 @@
   --navy: #15234b;
   --orange: #e89214;
   --gold: #eccb8a;
-  --haze: rgb(255 255 255 / 0.45);
   --sand: #f7f5ef;
   --red: #b4322a;
   font: 14px/1.55 'Pretendard Variable', system-ui, sans-serif;
@@ -57,7 +56,6 @@ button:hover { border-color: var(--navy); }
 button:disabled { opacity: 0.5; cursor: wait; }
 button.primary { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
 button.danger { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
-button.gold { margin-top: 1.25rem; border-color: var(--gold); background: var(--gold); color: var(--navy); font-weight: 700; }
 
 form label { display: block; margin: 0.9rem 0; font-weight: 600; }
 input:not([type='radio'], [type='checkbox']) { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.3rem; padding: 0.4rem 0.7rem; font: inherit; color: inherit; border: 1px solid #8790ab; border-radius: 6px; background: #fff; }
@@ -86,17 +84,6 @@ fieldset.chips { gap: 0.5rem; margin: 0.9rem 0; }
 .entry .logo { width: 15rem; margin-bottom: 1.75rem; }
 .entry form { margin-top: 1.5rem; }
 
-.strip { margin-bottom: 1.5rem; }
-.strip h1 { font-size: clamp(2rem, 7vw, 3rem); font-weight: 750; letter-spacing: -0.02em; }
-.strip h1 span { color: var(--gold); white-space: nowrap; }
-.strip h1 .left { color: inherit; }
-.cells { display: flex; flex-wrap: wrap; gap: 5px; margin: 1.5rem 0 1rem; }
-.cells i { width: 2.6rem; height: 3.4rem; border: 1.5px solid var(--gold); border-radius: 4px; }
-.strip dl { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin: 0; }
-.strip dl div { display: flex; align-items: center; gap: 0.5rem; }
-.strip dd { margin: 0; font-weight: 700; }
-.used::before, .held::before { content: ''; width: 0.85rem; height: 0.85rem; border-radius: 2px; background: var(--gold); }
-.held::before { background: var(--haze); }
 
 .rows, .plain { list-style: none; margin: 0.75rem 0 0; padding: 0; }
 .rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
@@ -140,6 +127,35 @@ dialog .actions { margin-top: 1.25rem; }
 .off.event { width: 100%; min-height: 0; border: 0; background: #245c4a; font-weight: 400; line-height: 1.5; text-align: inherit; white-space: normal; overflow-wrap: anywhere; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* 내 연차: 여름 들판 위의 다이어리 */
+.summer .banner { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; background: url(./summer.webp) 44% 100% / cover; text-shadow: 0 1px 6px #1d5b93; }
+.summer .content { position: relative; display: grid; gap: 2.2rem; max-width: 66rem; margin: 0 auto; padding: 5.5rem 2rem 15rem; }
+.paper { position: relative; min-width: 0; padding: 2.2rem 2.2rem 1.8rem; border-radius: 6px; background: #fffdf5 radial-gradient(#d9d3bb 1.1px, transparent 1.2px) 0 0 / 20px 20px; box-shadow: 0 1px 2px #5a4a2433, 0 14px 28px -12px #38512e80; }
+.paper h1, .paper h2, .go, .stickers em { font-family: Gaegu, 'Pretendard Variable', sans-serif; font-weight: 700; }
+.paper h1, .paper h2 { color: #3d4a35; }
+.paper h1 { font-size: clamp(2.3rem, 7vw, 3.5rem); line-height: 1.15; letter-spacing: -0.02em; }
+.paper h1 span { white-space: nowrap; }
+.paper h1 b { color: #cf5338; box-shadow: inset 0 -0.32em #fbe08d; }
+.paper h2 { margin: 0 0 0.6rem; font-size: 1.9rem; line-height: 1.2; }
+.paper .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.go { min-height: 3.2rem; padding: 0 1.6rem; border-color: #3f7d45; border-radius: 12px; background: #3f7d45; box-shadow: 0 3px #2b5a31; color: #fff; font-size: 1.5rem; }
+.tape { position: absolute; top: -0.85rem; left: 2.5rem; width: 8.5rem; height: 1.75rem; transform: rotate(-3deg); opacity: 0.92; background: repeating-linear-gradient(90deg, #f7c9b8 0 12px, #fbe3d3 12px 24px); clip-path: polygon(0 0, 2% 12%, 0 25%, 2% 38%, 0 50%, 2% 62%, 0 75%, 2% 88%, 0 100%, 100% 100%, 98% 88%, 100% 75%, 98% 62%, 100% 50%, 98% 38%, 100% 25%, 98% 12%, 100% 0); }
+.tape.dots { right: 3rem; left: auto; transform: rotate(3deg); background: #a9d3dc radial-gradient(#fff 2.6px, transparent 2.8px) 0 0 / 14px 14px; }
+.tape.green { background: repeating-linear-gradient(135deg, #cfe3a8 0 8px, #e8f1cf 8px 16px); }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.1rem, 1fr)); gap: 0.9rem 0.6rem; margin: 1.5rem 0 1.3rem; padding: 0; list-style: none; }
+.stickers li { position: relative; display: grid; place-items: center; }
+.stickers svg, .corner { width: 3.9rem; overflow: visible; filter: drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(0 1.5px 1.5px #4a3f2566); }
+.stickers svg.spent { filter: grayscale(1) opacity(0.28); }
+.stickers svg.waiting { filter: opacity(0.45); }
+.stickers em { position: absolute; font-style: normal; line-height: 1; }
+em.spent { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border: 2.5px solid #c0452f; border-radius: 50%; color: #c0452f; font-size: 1.35rem; }
+em.waiting { padding: 0.15rem 0.4rem; border-radius: 4px; background: #fbe0a0; color: #5a3e00; font-size: 1.15rem; }
+.corner { position: absolute; top: -1.6rem; right: 1.6rem; width: 4.6rem; transform: rotate(9deg); }
+.paper dl { display: flex; flex-wrap: wrap; gap: 0.4rem 1.8rem; margin: 0; padding-top: 0.9rem; border-top: 2px dashed #d5cba9; }
+.paper dl div { display: flex; gap: 0.45rem; }
+.paper dd { margin: 0; font-weight: 700; }
+.paper .rows li { border-top-style: dashed; }
+
 @media (min-width: 48.01rem) {
   .layout { display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); min-height: 100vh; }
   header { position: sticky; top: 0; height: 100vh; flex-flow: column; align-items: stretch; justify-content: flex-start; gap: 1rem; padding: 1.25rem 0.75rem; overflow-y: auto; }
@@ -167,14 +183,22 @@ dialog .actions { margin-top: 1.25rem; }
 
   .banner { height: 4.5rem; }
   .banner p { left: 1.25rem; top: 0.8rem; }
+  main.summer { min-height: 100vh; }
+  .summer .banner { background-position-x: 27%; }
   .scene circle { display: none; }
   .content { margin: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
   .card, .night { padding: 1.1rem; }
   .dash { grid-template: none / minmax(0, 1fr); gap: 0.75rem; }
   .dash .upcoming { grid-area: auto; }
   .halves { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .summer .content { margin: 0; padding: 4.6rem 1rem 17rem; }
+  .paper { padding: 1.9rem 1.2rem 1.3rem; }
+  .go { width: 100%; }
+  .stickers { grid-template-columns: repeat(5, 1fr); gap: 0.8rem 0.3rem; }
+  .stickers svg { width: 3.4rem; }
+  .corner { width: 3.8rem; }
   .entry { margin: 1rem; padding: 1.5rem; }
-  .entry form button, button.gold { width: 100%; }
+  .entry form button { width: 100%; }
 
   .chips label { display: flex; align-items: center; min-height: 44px; padding: 0 0.85rem; }
   .title .actions, .rows .actions, .rows li > button { flex: 1 1 100%; }

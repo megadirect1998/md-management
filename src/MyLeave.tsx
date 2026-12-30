@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { db, get, LEAVE_COLUMNS, longDate, period, today, useData, type Balance, type Kind, type Leave } from './lib'
+import { CAMERA, Sticker } from './stickers'
 import { Badge, Dialog, Form, Problem } from './ui'
 
 const balanceOn = (id: string, on: string) =>
@@ -21,8 +22,9 @@ export function MyLeave({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Strip name={name} b={data.balance} ask={() => setAsking(true)} />
-      <section className="card">
+      <Diary name={name} b={data.balance} ask={() => setAsking(true)} />
+      <section className="paper">
+        <i className="tape green" /><Sticker n={CAMERA} className="corner" />
         <h2>신청 내역</h2>
         <Problem text={error} />
         {data.leaves.length === 0 && <p className="empty">아직 신청한 연차가 없습니다.</p>}
@@ -52,32 +54,40 @@ export function MyLeave({ id, name }: { id: string; name: string }) {
   )
 }
 
-/** 하루를 한 칸으로 그린 연차 띠. 반차는 반 칸이 채워진다. */
-function Strip({ name, b, ask }: { name: string; b: Balance; ask: () => void }) {
+/** 하루가 스티커 한 장이다. 쓴 날에는 도장을 찍고, 하루가 안 되는 나머지는 작게 그린다. */
+function Diary({ name, b, ask }: { name: string; b: Balance; ask: () => void }) {
   const total = b.granted + b.adjusted - b.paid
-  const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1) * 100
+  const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1)
   return (
-    <section className="strip night">
-      <h1>{name} 님의 <span className="left">남은 연차 <span>{b.remaining}일</span></span></h1>
-      <p>{longDate(b.year_end)}까지 사용할 수 있습니다.</p>
-      <div className="cells" aria-hidden="true">
-        {Array.from({ length: Math.max(Math.ceil(total), 0) }, (_, i) => {
-          const used = part(b.approved, i)
-          const held = part(b.approved + b.pending, i)
-          return <i key={i} style={{
-            background: `linear-gradient(90deg, var(--gold) ${used}%, var(--haze) ${used}% ${held}%, transparent ${held}%)`,
-          }} />
-        })}
+    <section className="paper">
+      <i className="tape" /><i className="tape dots" />
+      <div className="top">
+        <div>
+          <h1>{name} 님의 <span>남은 연차 <b>{b.remaining}일</b></span></h1>
+          <p>{longDate(b.year_end)}까지 사용할 수 있습니다.</p>
+        </div>
+        <button className="go" onClick={ask}>연차 신청</button>
       </div>
+      <ul className="stickers" aria-hidden="true">
+        {Array.from({ length: Math.max(Math.ceil(total), 0) }, (_, i) => {
+          const size = part(total, i)
+          const used = part(b.approved, i)
+          const [state, stamp] = used >= size ? ['spent', '쉼'] : part(b.approved + b.pending, i) > used ? ['waiting', '대기'] : used > 0 ? ['waiting', '일부'] : []
+          return (
+            <li key={i} style={{ transform: `rotate(${[-6, 4, -2, 7, -4, 3, -7, 5][i % 8]}deg) scale(${size < 1 ? 0.7 : 1})` }}>
+              <Sticker n={i} className={state} />{stamp && <em className={state}>{stamp}</em>}
+            </li>
+          )
+        })}
+      </ul>
       <dl>
         <div><dt>발생</dt><dd>{b.granted}일</dd></div>
         {b.adjusted !== 0 && <div><dt>조정</dt><dd>{b.adjusted > 0 && '+'}{b.adjusted}일</dd></div>}
         {b.paid > 0 && <div><dt>수당 지급</dt><dd>{b.paid}일</dd></div>}
-        <div className="used"><dt>사용</dt><dd>{b.approved}일</dd></div>
-        <div className="held"><dt>승인 대기</dt><dd>{b.pending}일</dd></div>
+        <div><dt>사용</dt><dd>{b.approved}일</dd></div>
+        <div><dt>승인 대기</dt><dd>{b.pending}일</dd></div>
       </dl>
       {b.remaining < 0 && <p>앞으로 발생할 연차를 미리 신청해 음수로 표시됩니다.</p>}
-      <button className="gold" onClick={ask}>연차 신청</button>
     </section>
   )
 }

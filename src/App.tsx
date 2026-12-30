@@ -118,8 +118,8 @@ function Home({ id }: { id: string }) {
           {signOut}
         </div>
       </header>
-      <main>
-        <div className="banner"><Scene /><p>{PAGES[current]}</p></div>
+      <main className={current === 'my' ? 'summer' : undefined}>
+        <div className="banner">{current !== 'my' && <Scene />}<p>{PAGES[current]}</p></div>
         <div className={['dashboard', 'my', 'payouts', 'settings'].includes(current) ? 'content' : 'content card'}>
           {current === 'dashboard' && <Dashboard edit={edit} />}
           {current === 'my' && <MyLeave id={id} name={me.data.name} />}
