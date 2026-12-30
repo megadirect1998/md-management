@@ -18,4 +18,5 @@
 - [x] 2. 계정: `supabase/functions/admin-users` (`create`, `reset`), 테스트 `supabase/tests/api.test.js` (권한과 동시성 포함)
 - [x] 3. 화면: `src/` (로그인, 비밀번호 변경, 내 연차, 승인함, 직원, 달력, 공휴일)
 - [x] 4. 브라우저 확인, README
-- [ ] 5. Supabase 새 프로젝트에 데이터베이스 적용, 첫 관리자 등록, 배포
+- [x] 5. Supabase 새 프로젝트에 데이터베이스와 계정 함수 적용
+- [ ] 6. 공개 회원가입 끄기, 첫 관리자 등록, 홈페이지 배포

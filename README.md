@@ -3,8 +3,8 @@
 직원이 연차를 신청하고 관리자가 승인하는 홈페이지. 규칙은 [설계 문서](docs/superpowers/specs/2026-12-30-annual-leave-design.md)에 있다.
 
 ## 처음 설치 (Supabase 프로젝트 `md-management`, 서울)
-1. SQL Editor에서 `supabase/migrations/20261230000000_leave.sql`을 실행한다.
-2. Edge Function `admin-users`를 배포한다(`supabase/functions/admin-users`).
+1. 완료: 데이터베이스 구조(`supabase/migrations`)를 적용했다.
+2. 완료: Edge Function `admin-users`를 배포했다.
 3. Authentication 설정에서 새 사용자 가입 허용을 끄고, 비밀번호 최소 길이를 8로 바꾼다.
 4. Authentication > Users에서 첫 관리자의 이메일과 비밀번호로 사용자를 만든다.
 5. SQL Editor에서 이름, 부서, 입사일, 이메일을 바꿔 실행한다.
