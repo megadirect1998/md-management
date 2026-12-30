@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { STATUS, type Status } from './lib'
+import { NO_PREFIX, STATUS, type Status } from './lib'
 
 export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{STATUS[status]}</span>
 
@@ -46,3 +46,13 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     </dialog>
   )
 }
+
+export const EmployeeNo = ({ value, required, autoComplete }: { value?: string; required: boolean; autoComplete?: string }) => (
+  <label>사번
+    <span className="prefixed">
+      <b>{NO_PREFIX}</b>
+      <input name="employee_no" defaultValue={value?.replace(NO_PREFIX, '')} inputMode="numeric" pattern="\s*([Mm]44)?[0-9]{4}\s*"
+        title={`${NO_PREFIX} 뒤의 숫자 4자리`} placeholder="숫자 4자리" autoComplete={autoComplete} required={required} />
+    </span>
+  </label>
+)

@@ -8,8 +8,11 @@ export type Employee = {
   is_admin: boolean; active: boolean; must_change_password: boolean
 }
 // 로그인 서버는 이메일만 받으므로 사번을 내부용 주소로 바꾼다. admin-users 함수와 같아야 한다.
-// 사번이 아직 없는 기존 계정은 이메일로 로그인한다.
-export const loginEmail = (id: string) => (id.includes('@') ? id : `${id.trim()}@employee.invalid`).trim().toLowerCase()
+export const loginEmail = (employeeNo: string) => `${employeeNo}@employee.invalid`.toLowerCase()
+
+export const NO_PREFIX = 'M44'
+/** 뒤 4자리만 받아 사번을 만든다. 브라우저가 저장해 둔 전체 사번(M440001)이 들어와도 같은 값이 된다. */
+export const fullNo = (typed: string) => NO_PREFIX + typed.trim().replace(/^M44/i, '')
 
 // 사번은 글자라서 숫자 크기로 비교한다(2 < 10). 사번이 없으면 맨 뒤로 보낸다.
 export const byEmployeeNo = (a: Pick<Employee, 'employee_no'>, b: Pick<Employee, 'employee_no'>) =>

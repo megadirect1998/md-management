@@ -4,9 +4,9 @@ import { Calendar, Employees, Holidays, Inbox } from './Admin'
 import { Dashboard } from './Dashboard'
 import { Icon, Scene } from './decor'
 import logo from './logo.png'
-import { db, get, loginEmail, useData, type Employee } from './lib'
+import { db, fullNo, get, loginEmail, useData, type Employee } from './lib'
 import { MyLeave } from './MyLeave'
-import { Dialog, Form, Problem } from './ui'
+import { Dialog, EmployeeNo, Form, Problem } from './ui'
 
 const PAGES = { dashboard: '대시보드', my: '내 연차', inbox: '승인함', employees: '직원', calendar: '달력', holidays: '공휴일' }
 type Page = keyof typeof PAGES
@@ -30,13 +30,13 @@ function Login() {
       <Logo />
       <h1>인사관리</h1>
       <Form label="로그인" submit={async ({ employee_no, password }) => {
-        const { error } = await db.auth.signInWithPassword({ email: loginEmail(employee_no), password })
+        const { error } = await db.auth.signInWithPassword({ email: loginEmail(fullNo(employee_no)), password })
         if (error) {
           throw new Error(error.code === 'invalid_credentials'
             ? '사번이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 후 다시 시도하세요.')
         }
       }}>
-        <label>사번<input name="employee_no" autoComplete="username" autoCapitalize="none" required /></label>
+        <EmployeeNo autoComplete="username" required />
         <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
       </Form>
       <p className="hint">비밀번호를 잊었다면 관리자에게 재발급을 요청하세요.</p>

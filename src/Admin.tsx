@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
-  byEmployeeNo, db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
+  byEmployeeNo, db, fullNo, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
   type Balance, type Employee, type Holiday, type Leave,
 } from './lib'
-import { Badge, Dialog, Form, Problem } from './ui'
+import { Badge, Dialog, EmployeeNo, Form, Problem } from './ui'
 
 export function Inbox() {
   const [target, setTarget] = useState<{ leave: Leave; status: 'rejected' | 'cancelled' }>()
@@ -166,9 +166,8 @@ function EmployeeForm({ employee: e, self, close, save }: {
   return (
     <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, is_admin, left }) =>
       save({ name: name.trim(), department, job_title: job_title.trim(), hired_on,
-        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no.trim())}>
-      <label>사번<input name="employee_no" defaultValue={e?.employee_no ?? ''} pattern="[A-Za-z0-9\-]{1,20}" title="영문, 숫자, 하이픈(-)으로 20자까지"
-        required={!e || !!e.employee_no} /></label>
+        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no))}>
+      <EmployeeNo value={e?.employee_no ?? undefined} required={!e || !!e.employee_no} />
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
       <fieldset className="chips">
         <legend>부서</legend>
