@@ -255,19 +255,24 @@ function Adjust({ edit, employee, close, done }: { edit: boolean; employee: Empl
   )
 }
 
-export function Calendar() {
+type Event = { id: string; title: string; start_date: string; end_date: string }
+
+export function Calendar({ edit }: { edit: boolean }) {
+  const [target, setTarget] = useState<Event | 'new'>()
   const [month, setMonth] = useState(today().slice(0, 7))
   const [y, m] = month.split('-').map(Number)
   const iso = (d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10)
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate()
   const offset = new Date(Date.UTC(y, m - 1, 1)).getUTCDay()
-  const { data, error } = useData(async () => {
-    const [leaves, holidays] = await Promise.all([
+  const { data, error, reload } = useData(async () => {
+    const [leaves, holidays, events] = await Promise.all([
       get<Leave[]>(db.from('leave_requests').select(LEAVE_COLUMNS).in('status', ['approved', 'pending'])
         .lte('start_date', iso(count)).gte('end_date', iso(1)).order('created_at')),
       get<Holiday[]>(db.from('holidays').select('*').gte('day', iso(1)).lte('day', iso(count))),
+      get<Event[]>(db.from('events').select('id, title, start_date, end_date')
+        .lte('start_date', iso(count)).gte('end_date', iso(1)).order('start_date').order('title')),
     ])
-    return { leaves, holidays }
+    return { leaves, holidays, events }
   }, month)
   const move = (n: number) => setMonth(new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7))
 
@@ -279,6 +284,7 @@ export function Calendar() {
           <button onClick={() => move(-1)}>이전 달</button>
           <button onClick={() => setMonth(today().slice(0, 7))}>이번 달</button>
           <button onClick={() => move(1)}>다음 달</button>
+          {edit && <button className="primary" onClick={() => setTarget('new')}>행사 추가</button>}
         </div>
       </div>
       <Problem text={error} />
@@ -294,6 +300,9 @@ export function Calendar() {
               className={`${holiday || weekday === 0 ? 'holiday' : weekday === 6 ? 'saturday' : ''} ${day === today() ? 'today' : ''}`}>
               <time dateTime={day}>{i + 1}</time>
               {holiday && <small>{holiday.name}</small>}
+              {data?.events.filter((v) => v.start_date <= day && day <= v.end_date).map((v) => (edit
+                ? <button key={v.id} className="off event" onClick={() => setTarget(v)}>{v.title}</button>
+                : <span key={v.id} className="off event">{v.title}</span>))}
               {!off && data?.leaves.filter((l) => l.start_date <= day && day <= l.end_date).map((l) => (
                 <span key={l.id} className={`off ${l.status}`}>
                   {l.employee.name}{l.kind !== 'full' && ` ${l.type.name.slice(0, 2)}`}
@@ -304,7 +313,41 @@ export function Calendar() {
           )
         })}
       </ol>
-      <p className="hint">남색은 승인, 노란색은 승인 대기, 빨간색은 일요일과 공휴일, 파란색은 토요일입니다.</p>
+      <p className="hint">남색은 승인, 노란색은 승인 대기, 빨간색은 일요일과 공휴일, 파란색은 토요일, 초록색은 회사 행사입니다.{edit && ' 행사를 누르면 고치거나 지울 수 있습니다.'}</p>
+      {target && (
+        <EventDialog event={target === 'new' ? undefined : target} day={month === today().slice(0, 7) ? today() : iso(1)}
+          close={() => setTarget(undefined)} done={() => { setTarget(undefined); reload() }} />
+      )}
     </>
+  )
+}
+
+function EventDialog({ event, day, close, done }: { event?: Event; day: string; close: () => void; done: () => void }) {
+  const [error, setError] = useState('')
+  return (
+    <Dialog title={event ? '회사 행사 수정' : '회사 행사 추가'} onClose={close}>
+      <p>달력에만 보이고 연차 일수에는 영향이 없습니다. 회사가 쉬는 날은 설정의 공휴일에 넣으세요.</p>
+      <Form label="저장" onCancel={close} submit={async ({ title, start_date, end_date }) => {
+        const values = { title: title.trim(), start_date, end_date: end_date || start_date }
+        if (values.end_date < start_date) throw new Error('끝나는 날이 시작하는 날보다 빠릅니다.')
+        await get(event ? db.from('events').update(values).eq('id', event.id) : db.from('events').insert(values))
+        done()
+      }}>
+        <label>행사 이름<input name="title" defaultValue={event?.title} pattern=".*\S.*" maxLength={50} required placeholder="예: 창립기념 행사" /></label>
+        <div className="pair">
+          <label>시작하는 날<input name="start_date" type="date" defaultValue={event?.start_date ?? day} required /></label>
+          <label>끝나는 날(하루면 비워두기)<input name="end_date" type="date" defaultValue={event && event.end_date !== event.start_date ? event.end_date : ''} /></label>
+        </div>
+      </Form>
+      {event && (
+        <>
+          <Problem text={error} />
+          <button onClick={async () => {
+            if (!confirm(`${event.title} 행사를 지울까요?`)) return
+            await get(db.from('events').delete().eq('id', event.id)).then(done, (e) => setError(e.message))
+          }}>행사 지우기</button>
+        </>
+      )}
+    </Dialog>
   )
 }

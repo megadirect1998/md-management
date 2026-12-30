@@ -137,6 +137,7 @@ dialog .actions { margin-top: 1.25rem; }
 .today time { display: inline-block; min-width: 1.7rem; text-align: center; border-radius: 1rem; background: var(--ink); color: #fff; }
 .off { display: block; margin-top: 3px; padding: 0.05rem 0.4rem; border-radius: 3px; font-size: 0.9rem; background: var(--navy); color: #fff; }
 .off.pending { background: #fbe0a0; color: #5a3e00; }
+.off.event { width: 100%; min-height: 0; border: 0; background: #245c4a; font-weight: 400; line-height: 1.5; text-align: inherit; white-space: normal; overflow-wrap: anywhere; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (min-width: 48.01rem) {

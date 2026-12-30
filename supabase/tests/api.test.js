@@ -144,6 +144,7 @@ test('관리자는 모두 보지만 아무것도 바꾸지 못한다', async () 
     await reject(lee.from('leave_payouts').insert({ employee_id: kim.id, applies_on: day(0), paid_on: day(0), days: 0.5, amount: 1 }))
     await reject(lee.from('leave_notices').insert({ employee_id: kim.id, year_end: day(1), step: 'urge' }))
     await reject(lee.from('holidays').insert({ day: day(0), name: 'x' }))
+    await reject(lee.from('events').insert({ title: 'x', start_date: day(0), end_date: day(0) }))
     await reject(lee.from('leave_kinds').insert({ name: 'x', days: 1, deducts: false }))
     await reject(lee.from('choices').insert({ kind: 'department', name: 'x' }))
     // 수정과 삭제는 오류 없이 0건이 되므로 바뀐 행이 없는지 본다.
@@ -160,6 +161,24 @@ test('관리자는 모두 보지만 아무것도 바꾸지 못한다', async () 
     assert.ifError((await lee.rpc('set_leave_status', { p_id: own.data, p_status: 'cancelled' })).error)
   } finally {
     await admin.from('employees').update({ is_admin: false }).eq('id', lee.id)
+  }
+})
+
+test('회사 행사는 최고관리자가 넣고 고치고 지우며, 관리자는 보기만, 직원은 보지 못한다', async () => {
+  await reject(admin.from('events').insert({ title: '거꾸로', start_date: day(1), end_date: day(0) }))
+  assert.ifError((await admin.from('events').insert({ title: `워크숍-${run}`, start_date: day(0), end_date: day(1) })).error)
+  const { data: [made] } = await admin.from('events').select('*').eq('title', `워크숍-${run}`)
+  try {
+    const find = async (c) => (await c.from('events').select('id').eq('id', made.id)).data.length
+    assert.equal(await find(kim), 0)
+    await admin.from('employees').update({ is_admin: true }).eq('id', lee.id)
+    assert.equal(await find(lee), 1)
+    assert.deepEqual((await lee.from('events').update({ title: 'x' }).eq('id', made.id).select()).data, [])
+    assert.deepEqual((await lee.from('events').delete().eq('id', made.id).select()).data, [])
+    assert.equal((await admin.from('events').update({ title: `수련회-${run}` }).eq('id', made.id).select()).data.length, 1)
+  } finally {
+    await admin.from('employees').update({ is_admin: false }).eq('id', lee.id)
+    assert.equal((await admin.from('events').delete().eq('id', made.id).select()).data.length, 1)
   }
 })
 

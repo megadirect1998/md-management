@@ -2,7 +2,7 @@ import { Calendar } from './Admin'
 import { db, get, LEAVE_COLUMNS, period, today, useData, type Leave } from './lib'
 import { Badge, Problem } from './ui'
 
-export function Dashboard() {
+export function Dashboard({ edit }: { edit: boolean }) {
   const now = today()
   const { data, error } = useData(async () => {
     const leaves = () => db.from('leave_requests').select(LEAVE_COLUMNS)
@@ -40,7 +40,7 @@ export function Dashboard() {
           ))}
         </ul>
       </section>
-      <section className="card full"><Calendar /></section>
+      <section className="card full"><Calendar edit={edit} /></section>
     </div>
   )
 }
