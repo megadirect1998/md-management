@@ -4,7 +4,7 @@ import { byEmployeeNo, db, get, longDate, sum, today, useData, won, type Balance
 import { dailyWage } from './rules'
 import { amountOf, Dialog, Form, Money, Problem } from './ui'
 
-/** 재직 직원의 이번 근속연도 연차, 하루 금액을 한 줄로 묶는다. */
+/** 재직 직원의 올해 연차, 하루 금액을 한 줄로 묶는다. */
 export async function loadStaff() {
   const [employees, balances, wages] = await Promise.all([
     get<Employee[]>(db.from('employees').select('*').eq('active', true)),
@@ -75,7 +75,7 @@ export function Status({ edit }: { edit: boolean }) {
           </tbody>
         </table>
       </div>
-      <p className="hint">발생 + 더함 - 뺌 = 올해 연차입니다. 여기서 사용, 대기, 수당 지급을 빼면 잔여입니다. 올해는 직원마다 입사일부터 1년씩 셉니다.</p>
+      <p className="hint">발생 + 더함 - 뺌 = 올해 연차입니다. 여기서 사용, 대기, 수당 지급을 빼면 잔여입니다. 2027년부터 매년 1월 1일에 새로 시작합니다.</p>
       {closing && <Closing staff={data} close={() => { setClosing(false); reload() }} />}
     </>
   )
@@ -223,7 +223,7 @@ function Pay({ staff, close, done }: { staff: Row[]; close: () => void; done: ()
   const [days, setDays] = useState('')
   return (
     <Dialog title="수당 지급 입력" onClose={close}>
-      <p>이번 근속연도의 남은 연차에서 뺍니다. 기한이 끝난 연차는 연차 현황의 지난 연차 정리에서 처리하세요.</p>
+      <p>올해 남은 연차에서 뺍니다. 기한이 끝난 연차는 연차 현황의 지난 연차 정리에서 처리하세요.</p>
       <Form label="지급 저장" onCancel={close} submit={async ({ paid_on, amount }) => {
         await get(db.from('leave_payouts').insert({ employee_id: r!.e.id, applies_on: today(), paid_on, days: Number(days), amount: Number(amount) }))
         done()

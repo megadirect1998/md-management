@@ -219,7 +219,7 @@ function Adjust({ edit, employee, close, done }: { edit: boolean; employee: Empl
     db.from('leave_adjustments').select('id, applies_on, days, reason').eq('employee_id', employee.id).order('applies_on', { ascending: false })))
   return (
     <Dialog title={`${employee.name} ${edit ? '일수 조정' : '조정 내역'}`} onClose={close}>
-      {edit && <p>사유를 고르면 더하기와 빼기가 정해집니다. 적용일이 속한 근속연도에 반영됩니다.</p>}
+      {edit && <p>사유를 고르면 더하기와 빼기가 정해집니다. 적용일이 속한 해에 반영됩니다.</p>}
       <Problem text={error} />
       <ul className="plain">
         {data?.map((a) => <li key={a.id}>{a.applies_on} <b>{a.days > 0 && '+'}{a.days}일</b> {a.reason}</li>)}
