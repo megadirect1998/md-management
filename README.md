@@ -13,7 +13,7 @@
    select id, '이름', email, '부서', '2020-01-01', true, false
    from auth.users where email = '이메일';
    ```
-6. Cloudflare Pages에 이 저장소를 연결한다. 빌드 명령 `npm run build`, 출력 폴더 `dist`, 환경 변수 없음.
+6. Vercel Pro 팀에 이 저장소를 연결한다. 프레임워크 Vite, 빌드 명령 `npm run build`, 출력 폴더 `dist`, 환경 변수 없음. 비공개 저장소라 배포할 커밋의 작성자가 Vercel 팀 구성원이어야 한다.
 
 이후 직원은 홈페이지의 직원 화면에서 등록한다. 공휴일은 2027년까지 들어 있으므로 매년 추가한다.
 
