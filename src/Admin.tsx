@@ -157,18 +157,25 @@ export function Employees({ me }: { me: string }) {
   )
 }
 
+const DEPARTMENTS = ['홍보팀', '경영지원팀', '영업지원팀']
+
 function EmployeeForm({ employee: e, self, close, save }: {
   employee?: Employee; self: boolean; close: () => void
   save: (values: Partial<Employee>, employee_no: string) => Promise<void>
 }) {
   return (
     <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, is_admin, left }) =>
-      save({ name: name.trim(), department: department.trim(), job_title: job_title.trim(), hired_on,
+      save({ name: name.trim(), department, job_title: job_title.trim(), hired_on,
         ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no.trim())}>
       <label>사번<input name="employee_no" defaultValue={e?.employee_no ?? ''} pattern="[A-Za-z0-9\-]{1,20}" title="영문, 숫자, 하이픈(-)으로 20자까지"
         required={!e || !!e.employee_no} /></label>
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
-      <label>부서<input name="department" defaultValue={e?.department} /></label>
+      <fieldset className="chips">
+        <legend>부서</legend>
+        {DEPARTMENTS.map((d) => (
+          <label key={d}><input type="radio" name="department" value={d} defaultChecked={d === e?.department} />{d}</label>
+        ))}
+      </fieldset>
       <label>직급<input name="job_title" defaultValue={e?.job_title} /></label>
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>
       {!self && <label className="check"><input name="is_admin" type="checkbox" defaultChecked={e?.is_admin} />관리자 권한</label>}
@@ -177,26 +184,43 @@ function EmployeeForm({ employee: e, self, close, save }: {
   )
 }
 
+const REASONS = {
+  더하기: ['이월', '포상', '장기근속', '보상휴가', '경력 인정', '기타'],
+  빼기: ['도입 전 사용', '회사 공동휴무', '수당 지급', '미개근', '초과 사용', '기타'],
+}
+
 function Adjust({ employee, close, done }: { employee: Employee; close: () => void; done: () => void }) {
   const { data, error, reload } = useData(() => get<{ id: string; applies_on: string; days: number; reason: string }[]>(
     db.from('leave_adjustments').select('id, applies_on, days, reason').eq('employee_id', employee.id).order('applies_on', { ascending: false })))
   return (
     <Dialog title={`${employee.name} 일수 조정`} onClose={close}>
-      <p>이월이나 포상은 더하고, 도입 전에 쓴 연차는 음수로 뺍니다. 적용일이 속한 근속연도에 반영됩니다.</p>
+      <p>사유를 고르면 더하기와 빼기가 정해집니다. 적용일이 속한 근속연도에 반영됩니다.</p>
       <Problem text={error} />
       <ul className="plain">
         {data?.map((a) => <li key={a.id}>{a.applies_on} <b>{a.days > 0 && '+'}{a.days}일</b> {a.reason}</li>)}
       </ul>
-      <Form key={data?.length} label="조정 추가" onCancel={close} submit={async ({ applies_on, days, reason }) => {
-        await get(db.from('leave_adjustments').insert({ employee_id: employee.id, applies_on, days: Number(days), reason }))
+      <Form key={data?.length} label="조정 추가" onCancel={close} submit={async ({ applies_on, days, choice, memo }) => {
+        const [sign, label] = choice.split(':')
+        const note = memo.trim()
+        if (label === '기타' && !note) throw new Error('기타를 고르면 메모에 사유를 적어주세요.')
+        const reason = label === '기타' ? note : note ? `${label} (${note})` : label
+        await get(db.from('leave_adjustments').insert({ employee_id: employee.id, applies_on, days: sign === '빼기' ? -Number(days) : Number(days), reason }))
         reload()
         done()
       }}>
+        {Object.entries(REASONS).map(([sign, labels]) => (
+          <fieldset key={sign} className="chips">
+            <legend>{sign}</legend>
+            {labels.map((label) => (
+              <label key={label}><input type="radio" name="choice" value={`${sign}:${label}`} required />{label}</label>
+            ))}
+          </fieldset>
+        ))}
         <div className="pair">
           <label>적용일<input name="applies_on" type="date" defaultValue={today()} required /></label>
-          <label>일수<input name="days" type="number" step="0.5" min="-100" max="100" required placeholder="예: -3.5" /></label>
+          <label>일수<input name="days" type="number" step="0.5" min="0.5" max="100" required placeholder="예: 3.5" /></label>
         </div>
-        <label>사유<input name="reason" pattern=".*\S.*" required /></label>
+        <label>메모(선택)<input name="memo" /></label>
       </Form>
     </Dialog>
   )
