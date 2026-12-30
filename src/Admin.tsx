@@ -3,7 +3,7 @@ import {
   db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
   type Balance, type Employee, type Holiday, type Leave,
 } from './lib'
-import { Badge, Dialog, Form, Problem } from './ui'
+import { Badge, commaToDot, Dialog, Form, Problem } from './ui'
 
 export function Inbox() {
   const [target, setTarget] = useState<{ leave: Leave; status: 'rejected' | 'cancelled' }>()
@@ -164,7 +164,7 @@ function EmployeeForm({ employee: e, self, close, save }: {
       save({ name: name.trim(), department: department.trim(), job_title: job_title.trim(), hired_on,
         ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, email)}>
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
-      {!e && <label>이메일<input name="email" type="email" required /></label>}
+      {!e && <label>이메일<input name="email" type="email" onInput={commaToDot} required /></label>}
       <label>부서<input name="department" defaultValue={e?.department} /></label>
       <label>직급<input name="job_title" defaultValue={e?.job_title} /></label>
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>

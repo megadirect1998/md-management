@@ -4,7 +4,7 @@ import { Calendar, Employees, Holidays, Inbox } from './Admin'
 import logo from './logo.png'
 import { db, get, useData, type Employee } from './lib'
 import { MyLeave } from './MyLeave'
-import { Form, Problem } from './ui'
+import { commaToDot, Form, Problem } from './ui'
 
 const PAGES = { my: '내 연차', inbox: '승인함', employees: '직원', calendar: '달력', holidays: '공휴일' }
 type Page = keyof typeof PAGES
@@ -34,7 +34,7 @@ function Login() {
             ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 후 다시 시도하세요.')
         }
       }}>
-        <label>이메일<input name="email" type="email" autoComplete="username" required /></label>
+        <label>이메일<input name="email" type="email" onInput={commaToDot} autoComplete="username" required /></label>
         <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
       </Form>
       <p className="hint">비밀번호를 잊었다면 관리자에게 재발급을 요청하세요.</p>
