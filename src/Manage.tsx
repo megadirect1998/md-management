@@ -21,7 +21,7 @@ export async function loadStaff() {
 }
 type Row = Awaited<ReturnType<typeof loadStaff>>[number]
 /** 남은 연차를 수당으로 줄 때의 금액. 급여가 없으면 계산하지 않는다. */
-export const leftPay = (r: Row) => (r.daily && r.b.remaining > 0 ? Math.trunc(r.daily * r.b.remaining) : 0)
+const leftPay = (r: Row) => (r.daily && r.b.remaining > 0 ? Math.trunc(r.daily * r.b.remaining) : 0)
 
 export function Status() {
   const [closing, setClosing] = useState(false)

@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
-import { Calendar, Employees, Inbox } from './Admin'
+import { Employees, Inbox } from './Admin'
 import { Payouts, Settings, Status } from './Manage'
 import { Dashboard } from './Dashboard'
 import { Icon, Scene } from './decor'
@@ -11,7 +11,7 @@ import { Dialog, EmployeeNo, Form, Problem } from './ui'
 
 const PAGES = {
   dashboard: '대시보드', my: '내 연차', status: '연차 현황', inbox: '승인함',
-  calendar: '달력', employees: '직원', payouts: '연차수당', settings: '설정',
+  employees: '직원', payouts: '연차수당', settings: '설정',
 }
 type Page = keyof typeof PAGES
 const pageFromUrl = () => location.hash.slice(1) as Page
@@ -124,7 +124,6 @@ function Home({ id }: { id: string }) {
           {current === 'my' && <MyLeave id={id} name={me.data.name} />}
           {current === 'inbox' && <Inbox />}
           {current === 'employees' && <Employees me={id} />}
-          {current === 'calendar' && <Calendar />}
           {current === 'status' && <Status />}
           {current === 'payouts' && <Payouts />}
           {current === 'settings' && <Settings />}
