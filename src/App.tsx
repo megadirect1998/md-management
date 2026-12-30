@@ -87,14 +87,12 @@ function Home({ id }: { id: string }) {
   const pages = (Object.keys(PAGES) as Page[]).filter((p) => p === 'my' || me.data!.is_admin)
   const current = pages.includes(page) ? page : 'my'
   return (
-    <>
+    <div className="layout">
       <header>
         <strong>인사관리</strong>
-        {pages.length > 1 && (
-          <nav aria-label="메뉴">
-            {pages.map((p) => <a key={p} href={`#${p}`} aria-current={p === current ? 'page' : undefined}>{PAGES[p]}</a>)}
-          </nav>
-        )}
+        <nav aria-label="메뉴">
+          {pages.map((p) => <a key={p} href={`#${p}`} aria-current={p === current ? 'page' : undefined}>{PAGES[p]}</a>)}
+        </nav>
         <span className="who">{me.data.name} {signOut}</span>
       </header>
       <main>
@@ -104,6 +102,6 @@ function Home({ id }: { id: string }) {
         {current === 'calendar' && <Calendar />}
         {current === 'holidays' && <Holidays />}
       </main>
-    </>
+    </div>
   )
 }

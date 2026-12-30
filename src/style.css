@@ -18,7 +18,7 @@ body { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.25; margin: 0; }
 h2 { font-size: 1.2rem; margin: 2.5rem 0 0.75rem; }
 p { margin: 0.25rem 0; }
-main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+main { min-width: 0; max-width: 76rem; padding: 2rem 1.25rem 4rem; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; padding: 0.5rem 1.25rem; background: var(--pine); color: #fff; }
@@ -48,7 +48,7 @@ legend { font-weight: 600; }
 .hint, .empty { color: var(--muted); }
 .hint { margin-top: 1rem; font-size: 0.925rem; }
 
-.entry { max-width: 26rem; padding-top: 14vh; }
+.entry { max-width: 26rem; margin: 0 auto; padding-top: 14vh; }
 .entry form { margin-top: 1.5rem; }
 
 .strip { margin-bottom: 1.5rem; }
@@ -99,7 +99,17 @@ dialog .actions { margin-top: 1.25rem; }
 .off.pending { background: var(--amber); color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media (max-width: 40rem) {
+@media (min-width: 48.01rem) {
+  .layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); min-height: 100vh; }
+  header { position: sticky; top: 0; height: 100vh; flex-flow: column; align-items: stretch; gap: 1.5rem; padding: 1.5rem 0; overflow-y: auto; }
+  header > strong, .who { padding: 0 1.25rem; font-size: 1.15rem; }
+  nav { flex-direction: column; overflow: visible; }
+  nav a { padding: 0.65rem 1rem; border-bottom: 0; border-left: 4px solid transparent; }
+  nav a:hover, nav a[aria-current] { background: rgb(0 0 0 / 0.18); }
+  .who { margin: auto 0 0; font-size: 1rem; }
+  main:not(.entry) { padding: 2rem 2rem 4rem; }
+}
+@media (max-width: 48rem) {
   main { padding-top: 1.5rem; }
   nav { order: 1; width: 100%; margin: 0 -0.75rem; }
   .month li { padding: 0.25rem 0.1rem; }
