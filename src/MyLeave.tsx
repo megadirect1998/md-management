@@ -20,42 +20,43 @@ export function MyLeave({ id }: { id: string }) {
 
   return (
     <>
-      <Strip b={data.balance} />
-      <button className="primary" onClick={() => setAsking(true)}>연차 신청</button>
-      <h2>신청 내역</h2>
-      <Problem text={error} />
-      {data.leaves.length === 0 && <p className="empty">아직 신청한 연차가 없습니다.</p>}
-      <ul className="rows">
-        {data.leaves.map((l) => (
-          <li key={l.id}>
-            <Badge status={l.status} />
-            <div>
-              <b>{period(l)}</b> {KIND[l.kind]} {l.days}일
-              {l.reason && <p>{l.reason}</p>}
-              {l.decision_note && <p>처리 사유: {l.decision_note}</p>}
-            </div>
-            {l.status === 'pending' && (
-              <button onClick={async () => {
-                if (!confirm(`${period(l)} 신청을 취소할까요?`)) return
-                setError('')
-                await get(db.rpc('set_leave_status', { p_id: l.id, p_status: 'cancelled' })).catch((e) => setError(e.message))
-                reload()
-              }}>신청 취소</button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <Strip b={data.balance} ask={() => setAsking(true)} />
+      <section className="card">
+        <h2>신청 내역</h2>
+        <Problem text={error} />
+        {data.leaves.length === 0 && <p className="empty">아직 신청한 연차가 없습니다.</p>}
+        <ul className="rows">
+          {data.leaves.map((l) => (
+            <li key={l.id}>
+              <Badge status={l.status} />
+              <div>
+                <b>{period(l)}</b> {KIND[l.kind]} {l.days}일
+                {l.reason && <p>{l.reason}</p>}
+                {l.decision_note && <p>처리 사유: {l.decision_note}</p>}
+              </div>
+              {l.status === 'pending' && (
+                <button onClick={async () => {
+                  if (!confirm(`${period(l)} 신청을 취소할까요?`)) return
+                  setError('')
+                  await get(db.rpc('set_leave_status', { p_id: l.id, p_status: 'cancelled' })).catch((e) => setError(e.message))
+                  reload()
+                }}>신청 취소</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
       {asking && <Ask id={id} close={() => setAsking(false)} done={() => { setAsking(false); reload() }} />}
     </>
   )
 }
 
 /** 하루를 한 칸으로 그린 연차 띠. 반차는 반 칸이 채워진다. */
-function Strip({ b }: { b: Balance }) {
+function Strip({ b, ask }: { b: Balance; ask: () => void }) {
   const total = b.granted + b.adjusted
   const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1) * 100
   return (
-    <section className="strip">
+    <section className="strip night">
       <h1>남은 연차 <span>{b.remaining}일</span></h1>
       <p>{longDate(b.year_end)}까지 사용할 수 있습니다.</p>
       <div className="cells" aria-hidden="true">
@@ -63,7 +64,7 @@ function Strip({ b }: { b: Balance }) {
           const used = part(b.approved, i)
           const held = part(b.approved + b.pending, i)
           return <i key={i} style={{
-            background: `linear-gradient(90deg, var(--navy) ${used}%, var(--orange) ${used}% ${held}%, #fff ${held}%)`,
+            background: `linear-gradient(90deg, var(--gold) ${used}%, var(--haze) ${used}% ${held}%, transparent ${held}%)`,
           }} />
         })}
       </div>
@@ -74,6 +75,7 @@ function Strip({ b }: { b: Balance }) {
         <div className="held"><dt>승인 대기</dt><dd>{b.pending}일</dd></div>
       </dl>
       {b.remaining < 0 && <p>앞으로 발생할 연차를 미리 신청해 음수로 표시됩니다.</p>}
+      <button className="gold" onClick={ask}>연차 신청</button>
     </section>
   )
 }

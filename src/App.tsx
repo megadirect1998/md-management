@@ -1,14 +1,16 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { Calendar, Employees, Holidays, Inbox } from './Admin'
+import { Dashboard } from './Dashboard'
+import { Icon, Scene } from './decor'
 import logo from './logo.png'
 import { db, get, loginEmail, useData, type Employee } from './lib'
 import { MyLeave } from './MyLeave'
-import { Form, Problem } from './ui'
+import { Dialog, Form, Problem } from './ui'
 
-const PAGES = { my: '내 연차', inbox: '승인함', employees: '직원', calendar: '달력', holidays: '공휴일' }
+const PAGES = { dashboard: '대시보드', my: '내 연차', inbox: '승인함', employees: '직원', calendar: '달력', holidays: '공휴일' }
 type Page = keyof typeof PAGES
-const pageFromUrl = () => (location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'my') as Page
+const pageFromUrl = () => location.hash.slice(1) as Page
 
 export function App() {
   const [session, setSession] = useState<Session | null>()
@@ -42,31 +44,28 @@ function Login() {
   )
 }
 
-function NewPassword({ done }: { done: () => void }) {
+function PasswordForm({ done, onCancel }: { done: () => void; onCancel?: () => void }) {
   return (
-    <main className="entry">
-      <h1>새 비밀번호 설정</h1>
-      <p>임시 비밀번호로 로그인했습니다. 앞으로 사용할 비밀번호를 정하세요.</p>
-      <Form label="비밀번호 저장" submit={async ({ password, again }) => {
-        if (password !== again) throw new Error('두 비밀번호가 다릅니다.')
-        const { error } = await db.auth.updateUser({ password })
-        if (error) {
-          throw new Error(error.code === 'same_password' ? '임시 비밀번호와 다른 비밀번호를 입력하세요.'
-            : error.code === 'weak_password' ? '더 길거나 복잡한 비밀번호를 입력하세요.'
-              : '저장하지 못했습니다. 잠시 후 다시 시도하세요.')
-        }
-        await get(db.rpc('password_changed'))
-        done()
-      }}>
-        <label>새 비밀번호(8자 이상)<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
-        <label>한 번 더 입력<input name="again" type="password" minLength={8} autoComplete="new-password" required /></label>
-      </Form>
-    </main>
+    <Form label="비밀번호 저장" onCancel={onCancel} submit={async ({ password, again }) => {
+      if (password !== again) throw new Error('두 비밀번호가 다릅니다.')
+      const { error } = await db.auth.updateUser({ password })
+      if (error) {
+        throw new Error(error.code === 'same_password' ? '지금과 다른 비밀번호를 입력하세요.'
+          : error.code === 'weak_password' ? '더 길거나 복잡한 비밀번호를 입력하세요.'
+            : '저장하지 못했습니다. 잠시 후 다시 시도하세요.')
+      }
+      await get(db.rpc('password_changed'))
+      done()
+    }}>
+      <label>새 비밀번호(8자 이상)<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
+      <label>한 번 더 입력<input name="again" type="password" minLength={8} autoComplete="new-password" required /></label>
+    </Form>
   )
 }
 
 function Home({ id }: { id: string }) {
   const [page, setPage] = useState(pageFromUrl)
+  const [changing, setChanging] = useState(false)
   const me = useData(() => get<Employee | null>(db.from('employees').select('*').eq('id', id).maybeSingle()))
   useEffect(() => {
     const change = () => setPage(pageFromUrl())
@@ -74,7 +73,7 @@ function Home({ id }: { id: string }) {
     return () => removeEventListener('hashchange', change)
   }, [])
 
-  const signOut = <button className="quiet" onClick={() => db.auth.signOut({ scope: 'local' })}>로그아웃</button>
+  const signOut = <button className="menu" onClick={() => db.auth.signOut({ scope: 'local' })}><Icon name="logout" />로그아웃</button>
   if (me.error) return <main className="entry"><Problem text={me.error} /><button onClick={me.reload}>다시 시도</button>{signOut}</main>
   if (me.data === undefined) return null
   if (!me.data?.active) {
@@ -86,26 +85,47 @@ function Home({ id }: { id: string }) {
       </main>
     )
   }
-  if (me.data.must_change_password) return <NewPassword done={me.reload} />
+  if (me.data.must_change_password) {
+    return (
+      <main className="entry">
+        <Logo />
+        <h1>새 비밀번호 설정</h1>
+        <p>임시 비밀번호로 로그인했습니다. 앞으로 사용할 비밀번호를 정하세요.</p>
+        <PasswordForm done={me.reload} />
+      </main>
+    )
+  }
 
   const pages = (Object.keys(PAGES) as Page[]).filter((p) => p === 'my' || me.data!.is_admin)
-  const current = pages.includes(page) ? page : 'my'
+  const current = pages.includes(page) ? page : pages[0]
   return (
     <div className="layout">
       <header>
-        <Logo />
+        <div className="brand"><Logo /><span>{me.data.name} {me.data.job_title}</span></div>
         <nav aria-label="메뉴">
-          {pages.map((p) => <a key={p} href={`#${p}`} aria-current={p === current ? 'page' : undefined}>{PAGES[p]}</a>)}
+          {pages.map((p) => <a key={p} href={`#${p}`} aria-current={p === current ? 'page' : undefined}><Icon name={p} />{PAGES[p]}</a>)}
         </nav>
-        <span className="who">{me.data.name} {signOut}</span>
+        <div className="who">
+          <button className="menu" onClick={() => setChanging(true)}><Icon name="password" />비밀번호 변경</button>
+          {signOut}
+        </div>
       </header>
       <main>
-        {current === 'my' && <MyLeave id={id} />}
-        {current === 'inbox' && <Inbox />}
-        {current === 'employees' && <Employees me={id} />}
-        {current === 'calendar' && <Calendar />}
-        {current === 'holidays' && <Holidays />}
+        <div className="banner"><Scene /><p>{PAGES[current]}</p></div>
+        <div className={current === 'dashboard' || current === 'my' ? 'content' : 'content card'}>
+          {current === 'dashboard' && <Dashboard />}
+          {current === 'my' && <MyLeave id={id} />}
+          {current === 'inbox' && <Inbox />}
+          {current === 'employees' && <Employees me={id} />}
+          {current === 'calendar' && <Calendar />}
+          {current === 'holidays' && <Holidays />}
+        </div>
       </main>
+      {changing && (
+        <Dialog title="비밀번호 변경" onClose={() => setChanging(false)}>
+          <PasswordForm onCancel={() => setChanging(false)} done={() => { setChanging(false); alert('비밀번호를 바꿨습니다.') }} />
+        </Dialog>
+      )}
     </div>
   )
 }
