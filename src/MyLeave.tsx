@@ -63,7 +63,7 @@ function Strip({ b }: { b: Balance }) {
           const used = part(b.approved, i)
           const held = part(b.approved + b.pending, i)
           return <i key={i} style={{
-            background: `linear-gradient(90deg, var(--pine) ${used}%, var(--amber) ${used}% ${held}%, #fff ${held}%)`,
+            background: `linear-gradient(90deg, var(--navy) ${used}%, var(--orange) ${used}% ${held}%, #fff ${held}%)`,
           }} />
         })}
       </div>

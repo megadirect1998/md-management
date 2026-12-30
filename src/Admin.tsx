@@ -248,7 +248,7 @@ export function Calendar() {
           )
         })}
       </ol>
-      <p className="hint">초록은 승인, 노랑은 승인 대기입니다.</p>
+      <p className="hint">남색은 승인, 주황은 승인 대기입니다.</p>
     </>
   )
 }

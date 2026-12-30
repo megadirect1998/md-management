@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { Calendar, Employees, Holidays, Inbox } from './Admin'
+import logo from './logo.png'
 import { db, get, useData, type Employee } from './lib'
 import { MyLeave } from './MyLeave'
 import { Form, Problem } from './ui'
@@ -19,9 +20,12 @@ export function App() {
   return session ? <Home key={session.user.id} id={session.user.id} /> : <Login />
 }
 
+const Logo = () => <img className="logo" src={logo} alt="MEGA 다이렉트" width={824} height={165} />
+
 function Login() {
   return (
     <main className="entry">
+      <Logo />
       <h1>인사관리</h1>
       <Form label="로그인" submit={async ({ email, password }) => {
         const { error } = await db.auth.signInWithPassword({ email, password })
@@ -89,7 +93,7 @@ function Home({ id }: { id: string }) {
   return (
     <div className="layout">
       <header>
-        <strong>인사관리</strong>
+        <Logo />
         <nav aria-label="메뉴">
           {pages.map((p) => <a key={p} href={`#${p}`} aria-current={p === current ? 'page' : undefined}>{PAGES[p]}</a>)}
         </nav>
