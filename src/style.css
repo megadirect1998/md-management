@@ -47,20 +47,37 @@ nav a[aria-current] { background: #fff; color: var(--navy); }
 .dash { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .dash p { margin-bottom: 0; }
 .dash .h { grid-column: span 2; }
-.dash .w { grid-column: 1 / -1; }
 .dash small { margin-left: 0.4rem; color: var(--muted); font-size: 0.9rem; font-weight: 400; }
 .dash .card a { color: var(--navy); }
-.glass { margin: 0.75rem 0 0; padding: 0.8rem 1rem; list-style: none; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 8px; background: rgb(255 255 255 / 0.08); }
-.bar { height: 0.6rem; margin: 0.45rem 0; border-radius: 1rem; background: #e9e0cb; overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 1rem; background: var(--navy); }
-.night .bar { background: rgb(255 255 255 / 0.2); }
-.night .bar i { background: var(--gold); }
-.columns { display: flex; align-items: flex-end; margin: 1rem 0 0; padding: 0; height: 12.5rem; list-style: none; }
-.columns li { flex: 1; display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums; }
-.columns i { width: min(1.6rem, 60%); border-radius: 4px 4px 0 0; background: var(--navy); }
-.columns li > span { width: 100%; padding-top: 0.3rem; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-.people { margin: 0.75rem 0 0; padding: 0; list-style: none; }
-.people li { padding: 0.45rem 0; }
+
+.content > .card + .card { margin-top: 1rem; }
+.key { color: var(--muted); }
+.key i { display: inline-block; width: 0.75rem; height: 0.75rem; margin: 0 0.35rem 0 0.5rem; border-radius: 2px; background: var(--navy); }
+.key i.rest, .stack div { background: #cbd3e8; }
+.stack { display: flex; gap: 0.2rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.stack li { flex: 1; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.stack b { font-size: 0.85rem; white-space: nowrap; }
+.stack div { position: relative; width: min(1.6rem, 65%); height: 9rem; margin: 0.2rem auto; border-radius: 4px 4px 0 0; overflow: hidden; }
+.stack div i { position: absolute; inset: auto 0 0; background: var(--navy); box-shadow: 0 -2px #fff; }
+.stack li > span { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.ringrow { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; margin-top: 1rem; }
+.ring { width: 9.5rem; }
+.ring circle { fill: none; stroke: #cbd3e8; stroke-width: 13; }
+.ring .on { stroke: var(--navy); transform: rotate(-90deg); transform-origin: center; }
+.ring text { text-anchor: middle; font-size: 20px; font-weight: 700; fill: var(--ink); }
+.figs { margin: 0; }
+.figs dd { margin: 0 0 0.8rem 1.6rem; color: var(--ink); font-size: 1.35rem; font-weight: 700; }
+.due { padding: 0.15rem 0.5rem; border-radius: 4px; background: #fbe9b8; color: #6b4a00; white-space: nowrap; }
+.rows.tall { max-height: 27rem; overflow-y: auto; }
+.paper article { max-width: 44rem; margin: 1.25rem auto 0; padding: 2rem; border: 1px solid var(--line); }
+.paper article h2 { margin: 0 0 1.5rem; font-size: 1.5rem; text-align: center; }
+.paper h3 { margin: 1.4rem 0 0.5rem; font-size: 1.05rem; }
+.info { display: grid; grid-template-columns: 7rem 1fr 7rem 1fr; margin: 0 0 1.25rem; border-top: 1px solid var(--line); }
+.info > * { margin: 0; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+.info dt { background: var(--mist); font-weight: 600; }
+.dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.6rem 2rem; margin: 0; padding-left: 1.5rem; }
+.dates span { display: inline-block; width: 3.5rem; text-align: right; }
+.sign { margin-top: 2.5rem; text-align: center; line-height: 2; }
 
 button { font: inherit; min-height: 2.5rem; padding: 0.3rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
 button:hover { border-color: var(--navy); }
@@ -123,6 +140,8 @@ thead th { font-weight: 600; background: var(--mist); }
 .n { text-align: right; }
 td.actions { display: table-cell; }
 td.actions button { margin-left: 0.35rem; min-height: 2.1rem; padding: 0.15rem 0.6rem; }
+tr.sum > * { background: var(--mist); font-weight: 700; }
+td.rest { background: #eef2fb; font-weight: 700; }
 tr.left { color: var(--muted); }
 
 dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: 10px; color: inherit; }
@@ -169,7 +188,7 @@ dialog .actions { margin-top: 1.25rem; }
   .who button.menu { justify-content: center; width: 44px; padding: 0; font-size: 0; }
   .who .icon { width: 22px; height: 22px; }
   nav { position: fixed; inset: auto 0 0; z-index: 2; gap: 0; padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
-  nav a { flex: 1; flex-direction: column; gap: 0.1rem; min-width: 0; padding: 0.4rem 0; color: var(--muted); font-size: 12px; }
+  nav a { flex: 1 0 4.6rem; flex-direction: column; gap: 0.1rem; min-width: 0; padding: 0.4rem 0; color: var(--muted); font-size: 12px; }
   nav a[aria-current] { background: var(--mist); }
   nav:not(:has(a + a)) { display: none; }
 
@@ -180,7 +199,9 @@ dialog .actions { margin-top: 1.25rem; }
   .card, .night { padding: 1.1rem; }
   .dash { gap: 0.75rem; }
   .dash .h { grid-column: 1 / -1; }
+  .rows.tasks li { gap: 0.4rem; }
   .unit { display: none; }
+  .stack b { font-size: 10px; }
   .entry { margin: 1rem; padding: 1.5rem; }
   .entry form button, button.gold { width: 100%; }
 
@@ -189,19 +210,25 @@ dialog .actions { margin-top: 1.25rem; }
   .title .actions button, .rows .actions button, dialog .actions button { flex: 1; }
   .rows li:not(:has(.badge)) > div { flex: 1 1 0; }
   .rows li:not(:has(.badge)) > button { flex: none; }
+  .rows.tasks li > div { flex: 1 1 100%; }
   dialog { width: 100%; max-width: none; max-height: 90dvh; margin: auto 0 0; padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
 
   /* 직원 표를 한 사람씩 카드로 보여준다. */
   thead { display: none; }
   table, tbody { display: block; }
-  tr { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.35rem 0; padding: 1rem 0; border-top: 1px solid var(--line); }
-  td, tr > th { grid-column: span 5; padding: 0; border: 0; white-space: normal; }
+  tr { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 0.35rem 0; padding: 1rem 0; border-top: 1px solid var(--line); }
+  td, tr > th { grid-column: span 10; padding: 0; border: 0; white-space: normal; }
   tr > th { order: -1; grid-column: 1 / -1; font-size: 1.15rem; }
   td[data-label]::before { content: attr(data-label) ' '; color: var(--muted); font-weight: 400; }
-  td.n { grid-column: span 2; margin-top: 0.4rem; padding: 0.4rem 0; background: var(--mist); text-align: center; }
+  td.n { order: 1; grid-column: span 5; margin-top: 0.4rem; padding: 0.4rem 0; background: var(--mist); text-align: center; }
   td.n::before { display: block; font-size: 0.85rem; }
-  td[data-label='사용 기한'] { grid-column: 1 / -1; margin-top: 0.3rem; }
-  td.actions { display: flex; flex-wrap: nowrap; grid-column: 1 / -1; margin-top: 0.4rem; }
+  td.n.wide { grid-column: span 10; }
+  td:not([data-label], .actions) { grid-column: 1 / -1; }
+  td:empty { display: none; }
+  tr.sum { padding: 1rem 0.5rem; background: var(--mist); }
+  .info { grid-template-columns: 6rem 1fr; }
+  .paper article { padding: 1rem; }
+  td.actions { display: flex; order: 2; flex-wrap: nowrap; grid-column: 1 / -1; margin-top: 0.4rem; }
   td.actions button { flex: 1 1 auto; margin: 0; min-height: 44px; padding: 0.15rem 0.4rem; }
 
   .month { margin: 0 -0.6rem; }
@@ -210,4 +237,12 @@ dialog .actions { margin-top: 1.25rem; }
   .week span { padding: 0.35rem 0; text-align: center; }
   .off { padding: 0.1rem 0; font-size: 12px; line-height: 1.35; }
   .month small { font-size: 11px; font-weight: 500; }
+}
+@media print {
+  header, .banner, .noprint, .problem { display: none !important; }
+  :root { background: #fff; }
+  .layout { display: block; }
+  .content, .paper, .paper article { margin: 0; padding: 0; border: 0; }
+  .info dt { print-color-adjust: exact; }
+  .dates input:not([type='radio']) { min-height: 0; padding: 0; border: 0; }
 }

@@ -18,21 +18,21 @@ export const fullNo = (typed: string) => NO_PREFIX + typed.trim().replace(/^M44/
 export const byEmployeeNo = (a: Pick<Employee, 'employee_no'>, b: Pick<Employee, 'employee_no'>) =>
   (a.employee_no ?? '\uffff').localeCompare(b.employee_no ?? '\uffff', 'en', { numeric: true })
 
-export type Kind = 'full' | 'am' | 'pm'
+export type Kind = { id: string; name: string; days: number; deducts: boolean; active: boolean }
 export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type Leave = {
-  id: string; employee_id: string; kind: Kind; start_date: string; end_date: string; days: number
-  reason: string; status: Status; decision_note: string; employee: { name: string; department: string; job_title: string }
+  id: string; employee_id: string; kind: string; type: { name: string }; start_date: string; end_date: string; days: number
+  deducts: boolean; reason: string; status: Status; decision_note: string; employee: { name: string; department: string; job_title: string }
 }
 export type Balance = {
   employee_id: string; year_start: string; year_end: string
-  granted: number; adjusted: number; approved: number; pending: number; remaining: number
+  granted: number; added: number; adjusted: number; approved: number; pending: number; paid: number
+  urge_from: string; assign_by: string; remaining: number
 }
 export type Holiday = { day: string; name: string }
 
 export const LEAVE_COLUMNS =
-  'id, employee_id, kind, start_date, end_date, days, reason, status, decision_note, employee:employees!employee_id(name, department, job_title)'
-export const KIND: Record<Kind, string> = { full: '연차', am: '오전 반차', pm: '오후 반차' }
+  'id, employee_id, kind, start_date, end_date, days, deducts, reason, status, decision_note, type:leave_kinds(name), employee:employees!employee_id(name, department, job_title)'
 export const STATUS: Record<Status, string> = { pending: '대기', approved: '승인', rejected: '반려', cancelled: '취소' }
 
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
@@ -42,6 +42,9 @@ export const longDate = (iso: string) => format(iso, { year: 'numeric', month: '
 const shortDate = (iso: string) => format(iso, { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short' })
 export const period = (l: Leave) =>
   l.start_date === l.end_date ? shortDate(l.start_date) : `${shortDate(l.start_date)} ~ ${shortDate(l.end_date)}`
+
+export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
 type Failure = { message: string; code?: string; context?: unknown }
 

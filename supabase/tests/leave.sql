@@ -41,7 +41,7 @@ begin
   for c in select * from (values
     ('full', m + 4, m + 8, '이미 신청한 날짜와 겹칩니다.'),
     ('am', m + 7, m + 7, '이미 신청한 날짜와 겹칩니다.'),
-    ('am', m + 14, m + 15, '반차는 하루만 선택하세요.'),
+    ('am', m + 14, m + 15, '반차처럼 하루보다 짧은 휴가는 하루만 선택하세요.'),
     ('full', t - 1, t, '오늘 이후 날짜만 신청할 수 있습니다.'),
     ('full', m + 12, m + 13, '선택한 기간은 모두 휴일입니다.'),
     ('full', m + 14, m + 27, '남은 연차가 부족합니다.'),
@@ -61,6 +61,54 @@ begin
     raise exception 'accepted';
   exception when others then assert sqlerrm like '연차 사용 기한%', sqlerrm;
   end;
+
+  -- 차감하지 않는 휴가는 잔여를 줄이지 않고, 부분 휴가는 합이 하루를 넘으면 거부한다.
+  select remaining into c from public.leave_balances(m) where employee_id = u;
+  perform public.request_leave('sick', m + 14, m + 27);
+  assert (select remaining = c.remaining from public.leave_balances(m) where employee_id = u), '병가는 차감하지 않는다';
+  perform public.request_leave('quarter', m + 8, m + 8);
+  perform public.request_leave('am', m + 8, m + 8);
+  assert (select remaining = c.remaining - 0.75 from public.leave_balances(m) where employee_id = u), '반반차';
+  begin
+    perform public.request_leave('pm', m + 8, m + 8);
+    raise exception 'accepted';
+  exception when others then assert sqlerrm = '이미 신청한 날짜와 겹칩니다.', sqlerrm;
+  end;
+
+  -- 사용 촉진 기한: 1년 이상은 6개월과 2개월, 1년 미만은 3개월과 1개월.
+  update public.employees set hired_on = '2020-01-01' where id = u;
+  select * into c from public.leave_balances('2027-03-01') where employee_id = u;
+  assert c.year_end = '2027-12-31' and c.urge_from = '2027-07-01' and c.assign_by = '2027-10-31', c::text;
+  update public.employees set hired_on = '2027-01-01' where id = u;
+  select * into c from public.leave_balances('2027-03-01') where employee_id = u;
+  assert c.urge_from = '2027-10-01' and c.assign_by = '2027-11-30', c::text;
+
+  -- 기한이 끝난 연차 정리: 이월은 올해로 옮기고, 수당은 하루 금액으로 계산하며, 두 번 정리할 수 없다.
+  update public.employees set hired_on = (t - interval '2 years 1 month')::date, is_admin = true where id = u;
+  delete from public.leave_requests where employee_id = u;
+  assert (select remaining = 15 from public.expired_leaves() where employee_id = u), '지난 연차 15일';
+  perform public.close_expired(u, 'carry');
+  assert not exists (select 1 from public.expired_leaves() where employee_id = u), '정리됨';
+  assert (select added = 15 and remaining = 30 from public.leave_balances() where employee_id = u), '이월';
+  begin
+    perform public.close_expired(u, 'expire');
+    raise exception 'accepted';
+  exception when others then assert sqlerrm like '이미 정리%', sqlerrm;
+  end;
+  delete from public.leave_adjustments where employee_id = u;
+  begin
+    perform public.close_expired(u, 'pay');
+    raise exception 'accepted';
+  exception when others then assert sqlerrm like '직원 화면에서%', sqlerrm;
+  end;
+  insert into public.employee_wages values (u, 3000000);
+  perform public.close_expired(u, 'pay');
+  assert (select amount = 114832 * 15 and days = 15 from public.leave_payouts where employee_id = u), '수당';
+  assert (select paid = 0 and remaining = 15 from public.leave_balances() where employee_id = u), '올해 연차는 그대로';
+  -- 입사 첫해에는 지난 연차가 없다.
+  update public.employees set hired_on = (t - interval '3 months')::date where id = u;
+  assert not exists (select 1 from public.expired_leaves() where employee_id = u), '첫해';
+  delete from public.leave_payouts where employee_id = u;
 
   -- 1년 미만: 먼 날짜를 먼저 써도 이른 날짜를 신청할 수 있고, 누적이 넘치면 거부한다.
   delete from public.leave_requests where employee_id = u;

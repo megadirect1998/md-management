@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
-  byEmployeeNo, db, fullNo, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
-  type Balance, type Employee, type Holiday, type Leave,
+  byEmployeeNo, db, fullNo, get, LEAVE_COLUMNS, period, today, useData, won,
+  type Employee, type Holiday, type Leave,
 } from './lib'
 import { Badge, Dialog, EmployeeNo, Form, Problem } from './ui'
 
@@ -25,7 +25,7 @@ export function Inbox() {
       <Badge status={l.status} />
       <div>
         <b>{l.employee.name} {l.employee.job_title}</b> {l.employee.department}
-        <p>{period(l)} {KIND[l.kind]} {l.days}일</p>
+        <p>{period(l)} {l.type.name} {l.days}일</p>
         {l.reason && <p>사유: {l.reason}</p>}
         {l.decision_note && <p>처리 사유: {l.decision_note}</p>}
       </div>
@@ -80,11 +80,15 @@ export function Employees({ me }: { me: string }) {
   const [issued, setIssued] = useState<{ who: string; password: string }>()
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
-    const [employees, balances] = await Promise.all([
+    const [employees, wages, choices] = await Promise.all([
       get<Employee[]>(db.from('employees').select('*')),
-      get<Balance[]>(db.rpc('leave_balances')),
+      get<{ employee_id: string; monthly: number }[]>(db.from('employee_wages').select('employee_id, monthly')),
+      get<Choice[]>(db.from('choices').select('kind, name').order('created_at')),
     ])
-    return employees.sort((a, b) => Number(b.active) - Number(a.active) || byEmployeeNo(a, b)).map((e) => ({ e, b: balances.find((b) => b.employee_id === e.id)! }))
+    return {
+      employees: employees.sort((a, b) => Number(b.active) - Number(a.active) || byEmployeeNo(a, b)),
+      wages: new Map(wages.map((w) => [w.employee_id, w.monthly])), choices,
+    }
   })
   if (loadError) return <Problem text={loadError} />
   if (!data) return null
@@ -93,24 +97,22 @@ export function Employees({ me }: { me: string }) {
   return (
     <>
       <div className="title">
-        <h1>직원 {data.filter(({ e }) => e.active).length}명</h1>
+        <h1>직원 {data.employees.filter((e) => e.active).length}명</h1>
         <button className="primary" onClick={() => setEditing('new')}>직원 등록</button>
       </div>
       <Problem text={error} />
-      <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차 현황">
+      <div className="scroll" tabIndex={0} role="region" aria-label="직원 목록">
         <table>
           <thead>
-            <tr><th>사번</th><th>이름</th><th>부서</th><th>직급</th><th>입사일</th><th className="n">발생</th><th className="n">조정</th>
-              <th className="n">사용</th><th className="n">대기</th><th className="n">잔여</th><th>사용 기한</th><th><span className="sr">관리</span></th></tr>
+            <tr><th>사번</th><th>이름</th><th>부서</th><th>직급</th><th>입사일</th><th className="n">월 통상임금</th><th><span className="sr">관리</span></th></tr>
           </thead>
           <tbody>
-            {data.map(({ e, b }) => (
+            {data.employees.map((e) => (
               <tr key={e.id} className={e.active ? '' : 'left'}>
                 <td data-label="사번">{e.employee_no ?? '미지정'}</td>
                 <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ' (관리자)'}</th>
                 <td data-label="부서">{e.department}</td><td data-label="직급">{e.job_title}</td><td data-label="입사일">{e.hired_on}</td>
-                <td className="n" data-label="발생">{b.granted}</td><td className="n" data-label="조정">{b.adjusted}</td><td className="n" data-label="사용">{b.approved}</td>
-                <td className="n" data-label="대기">{b.pending}</td><td className="n" data-label="잔여"><b>{b.remaining}</b></td><td data-label="사용 기한">{b.year_end}</td>
+                <td className="n wide" data-label="월 통상임금">{data.wages.has(e.id) ? won(data.wages.get(e.id)!) : '미입력'}</td>
                 <td className="actions">
                   <button onClick={() => setEditing(e)}>수정</button>
                   <button onClick={() => setAdjusting(e)}>일수 조정</button>
@@ -133,12 +135,22 @@ export function Employees({ me }: { me: string }) {
       {editing && (
         <Dialog title={editing === 'new' ? '직원 등록' : '직원 정보 수정'} onClose={() => setEditing(undefined)}>
           <EmployeeForm employee={editing === 'new' ? undefined : editing} self={editing !== 'new' && editing.id === me}
-            close={() => setEditing(undefined)} save={async (values, employee_no) => {
+            choices={data.choices} wage={editing === 'new' ? undefined : data.wages.get(editing.id)}
+            close={() => setEditing(undefined)} save={async (values, employee_no, wage) => {
+              const saveWage = (id: string) => get(wage ? db.from('employee_wages').upsert({ employee_id: id, monthly: wage })
+                : db.from('employee_wages').delete().eq('employee_id', id))
+              setError('')
               if (editing === 'new') {
                 setIssued({ who: `${values.name}(사번 ${employee_no})`, ...(await account({ action: 'create', employee_no, ...values })) })
+                // 임시 비밀번호는 다시 볼 수 없으므로 급여 저장이 실패해도 등록은 끝난 것으로 처리한다.
+                if (wage) {
+                  await get<{ id: string }>(db.from('employees').select('id').eq('employee_no', employee_no).single())
+                    .then(({ id }) => saveWage(id)).catch(() => setError('직원은 등록했지만 월 통상임금은 저장하지 못했습니다. 수정에서 다시 입력하세요.'))
+                }
               } else {
                 if (employee_no !== (editing.employee_no ?? '')) await account({ action: 'set_no', id: editing.id, employee_no })
                 await get(db.from('employees').update(values).eq('id', editing.id))
+                await saveWage(editing.id)
               }
               setEditing(undefined)
               reload()
@@ -157,26 +169,31 @@ export function Employees({ me }: { me: string }) {
   )
 }
 
-const DEPARTMENTS = ['홍보팀', '경영지원팀', '영업지원팀']
+export type Choice = { kind: 'department' | 'job_title'; name: string }
 
-function EmployeeForm({ employee: e, self, close, save }: {
-  employee?: Employee; self: boolean; close: () => void
-  save: (values: Partial<Employee>, employee_no: string) => Promise<void>
+function EmployeeForm({ employee: e, self, choices, wage, close, save }: {
+  employee?: Employee; self: boolean; choices: Choice[]; wage?: number; close: () => void
+  save: (values: Partial<Employee>, employee_no: string, wage: number) => Promise<void>
 }) {
+  // 목록에서 지운 부서나 직급이라도 이 직원이 쓰고 있으면 보여준다.
+  const chips = (kind: Choice['kind'], label: string) => (
+    <fieldset className="chips">
+      <legend>{label}</legend>
+      {[...new Set([...choices.filter((c) => c.kind === kind).map((c) => c.name), ...(e?.[kind] ? [e[kind]] : [])])].map((name) => (
+        <label key={name}><input type="radio" name={kind} value={name} defaultChecked={name === e?.[kind]} />{name}</label>
+      ))}
+    </fieldset>
+  )
   return (
-    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, is_admin, left }) =>
-      save({ name: name.trim(), department, job_title: job_title.trim(), hired_on,
-        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no))}>
+    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, monthly, is_admin, left }) =>
+      save({ name: name.trim(), department, job_title, hired_on,
+        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no), Number(monthly))}>
       <EmployeeNo value={e?.employee_no ?? undefined} required={!e || !!e.employee_no} />
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
-      <fieldset className="chips">
-        <legend>부서</legend>
-        {DEPARTMENTS.map((d) => (
-          <label key={d}><input type="radio" name="department" value={d} defaultChecked={d === e?.department} />{d}</label>
-        ))}
-      </fieldset>
-      <label>직급<input name="job_title" defaultValue={e?.job_title} /></label>
+      {chips('department', '부서')}
+      {chips('job_title', '직급')}
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>
+      <label>월 통상임금(원, 관리자만 봄)<input name="monthly" type="number" min="1" max="9999999999" step="1" inputMode="numeric" defaultValue={wage} placeholder="비워두면 수당을 계산하지 않습니다" /></label>
       {!self && <label className="check"><input name="is_admin" type="checkbox" defaultChecked={e?.is_admin} />관리자 권한</label>}
       {e && !self && <label className="check"><input name="left" type="checkbox" defaultChecked={!e.active} />퇴사(로그인 차단)</label>}
     </Form>
@@ -185,7 +202,7 @@ function EmployeeForm({ employee: e, self, close, save }: {
 
 const REASONS = {
   더하기: ['이월', '포상', '장기근속', '보상휴가', '경력 인정', '기타'],
-  빼기: ['도입 전 사용', '회사 공동휴무', '수당 지급', '미개근', '초과 사용', '기타'],
+  빼기: ['도입 전 사용', '회사 공동휴무', '미개근', '초과 사용', '기타'],
 }
 
 function Adjust({ employee, close, done }: { employee: Employee; close: () => void; done: () => void }) {
@@ -198,29 +215,31 @@ function Adjust({ employee, close, done }: { employee: Employee; close: () => vo
       <ul className="plain">
         {data?.map((a) => <li key={a.id}>{a.applies_on} <b>{a.days > 0 && '+'}{a.days}일</b> {a.reason}</li>)}
       </ul>
-      <Form key={data?.length} label="조정 추가" onCancel={close} submit={async ({ applies_on, days, choice, memo }) => {
-        const [sign, label] = choice.split(':')
-        const note = memo.trim()
-        if (label === '기타' && !note) throw new Error('기타를 고르면 메모에 사유를 적어주세요.')
-        const reason = label === '기타' ? note : note ? `${label} (${note})` : label
-        await get(db.from('leave_adjustments').insert({ employee_id: employee.id, applies_on, days: sign === '빼기' ? -Number(days) : Number(days), reason }))
-        reload()
-        done()
-      }}>
-        {Object.entries(REASONS).map(([sign, labels]) => (
-          <fieldset key={sign} className="chips">
-            <legend>{sign}</legend>
-            {labels.map((label) => (
-              <label key={label}><input type="radio" name="choice" value={`${sign}:${label}`} required />{label}</label>
-            ))}
-          </fieldset>
-        ))}
-        <div className="pair">
-          <label>적용일<input name="applies_on" type="date" defaultValue={today()} required /></label>
-          <label>일수<input name="days" type="number" step="0.5" min="0.5" max="100" required placeholder="예: 3.5" /></label>
-        </div>
-        <label>메모(선택)<input name="memo" /></label>
-      </Form>
+      {data && (
+        <Form key={data.length} label="조정 추가" onCancel={close} submit={async ({ applies_on, days, choice, memo }) => {
+          const [sign, label] = choice.split(':')
+          const note = memo.trim()
+          if (label === '기타' && !note) throw new Error('기타를 고르면 메모에 사유를 적어주세요.')
+          const reason = label === '기타' ? note : note ? `${label} (${note})` : label
+          await get(db.from('leave_adjustments').insert({ employee_id: employee.id, applies_on, days: sign === '빼기' ? -Number(days) : Number(days), reason }))
+          reload()
+          done()
+        }}>
+          {Object.entries(REASONS).map(([sign, labels]) => (
+            <fieldset key={sign} className="chips">
+              <legend>{sign}</legend>
+              {labels.map((label) => (
+                <label key={label}><input type="radio" name="choice" value={`${sign}:${label}`} required />{label}</label>
+              ))}
+            </fieldset>
+          ))}
+          <div className="pair">
+            <label>적용일<input name="applies_on" type="date" defaultValue={today()} required /></label>
+            <label>일수<input name="days" type="number" step="0.125" min="0.125" max="100" required placeholder="예: 3.5" /></label>
+          </div>
+          <label>메모(선택)<input name="memo" /></label>
+        </Form>
+      )}
     </Dialog>
   )
 }
@@ -266,7 +285,7 @@ export function Calendar() {
               {holiday && <small>{holiday.name}</small>}
               {!off && data?.leaves.filter((l) => l.start_date <= day && day <= l.end_date).map((l) => (
                 <span key={l.id} className={`off ${l.status}`}>
-                  {l.employee.name}{l.kind !== 'full' && ` ${KIND[l.kind].slice(0, 2)}`}
+                  {l.employee.name}{l.kind !== 'full' && ` ${l.type.name.slice(0, 2)}`}
                   {l.status === 'pending' && <span className="sr"> 승인 대기</span>}
                 </span>
               ))}
@@ -275,42 +294,6 @@ export function Calendar() {
         })}
       </ol>
       <p className="hint">남색은 승인, 노란색은 승인 대기, 빨간색은 공휴일입니다.</p>
-    </>
-  )
-}
-
-export function Holidays() {
-  const [error, setError] = useState('')
-  const { data, error: loadError, reload } = useData(() => get<Holiday[]>(db.from('holidays').select('*').order('day', { ascending: false })))
-  if (loadError) return <Problem text={loadError} />
-  if (!data) return null
-  return (
-    <>
-      <h1>공휴일</h1>
-      <p>등록한 날은 연차에서 차감하지 않습니다. 이미 접수된 신청의 일수는 바뀌지 않습니다.</p>
-      <Form key={data.length} label="공휴일 추가" submit={async ({ day, name }) => {
-        await get(db.from('holidays').insert({ day, name: name.trim() }))
-        reload()
-      }}>
-        <div className="pair">
-          <label>날짜<input name="day" type="date" required /></label>
-          <label>이름<input name="name" pattern=".*\S.*" required /></label>
-        </div>
-      </Form>
-      <Problem text={error} />
-      <ul className="rows">
-        {data.map((h) => (
-          <li key={h.day}>
-            <div><b>{longDate(h.day)}</b> {h.name}</div>
-            <button aria-label={`${h.name} 삭제`} onClick={async () => {
-              if (!confirm(`${longDate(h.day)} ${h.name}을(를) 삭제할까요?`)) return
-              setError('')
-              await get(db.from('holidays').delete().eq('day', h.day)).catch((e) => setError(e.message))
-              reload()
-            }}>삭제</button>
-          </li>
-        ))}
-      </ul>
     </>
   )
 }

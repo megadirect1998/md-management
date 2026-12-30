@@ -43,7 +43,7 @@ before(async () => {
 })
 after(() => {
   const ids = `select id from auth.users where email like '%-${run}@%'`
-  sql(`delete from leave_requests where employee_id in (${ids}); delete from leave_adjustments where employee_id in (${ids});
+  sql(`${['leave_notices', 'leave_payouts', 'employee_wages', 'leave_requests'].map((t) => `delete from ${t} where employee_id in (${ids});`).join(' ')} delete from leave_adjustments where employee_id in (${ids});
     delete from employees where id in (${ids}); delete from auth.users where email like '%-${run}@%'`)
 })
 
@@ -66,6 +66,26 @@ test('직원은 자신의 자료만 보고 권한을 바꾸거나 직접 쓸 수
   assert.equal((await service.from('employees').select('is_admin').eq('id', kim.id).single()).data.is_admin, false)
   assert.equal((await create(kim, 'evil')).error.context.status, 403)
   await reject(createClient(url, env.ANON_KEY, options).from('employees').select('id'))
+})
+
+test('급여, 촉진 기록, 목록은 관리자만 보고 수당은 본인 것만 본다', async () => {
+  assert.ifError((await admin.from('employee_wages').upsert({ employee_id: kim.id, monthly: 3000000 })).error)
+  assert.ifError((await admin.from('employee_wages').upsert({ employee_id: kim.id, monthly: 3100000 })).error)
+  assert.ifError((await admin.from('leave_notices').insert({ employee_id: kim.id, year_end: day(0), step: 'urge' })).error)
+  const pay = { applies_on: day(0), paid_on: day(0), days: 0.5, amount: 50000 }
+  assert.ifError((await admin.from('leave_payouts').insert([kim, lee].map((c) => ({ employee_id: c.id, ...pay })))).error)
+  for (const table of ['employee_wages', 'leave_notices', 'choices']) assert.deepEqual((await kim.from(table).select('*')).data, [], table)
+  assert.deepEqual((await kim.from('leave_payouts').select('employee_id')).data, [{ employee_id: kim.id }])
+  assert.equal((await admin.from('employee_wages').select('monthly').eq('employee_id', kim.id).single()).data.monthly, 3100000)
+  await reject(kim.from('employee_wages').insert({ employee_id: lee.id, monthly: 1 }))
+  await reject(kim.from('leave_payouts').insert({ employee_id: kim.id, ...pay }))
+  await reject(kim.from('leave_kinds').insert({ name: 'x', days: 1, deducts: false }))
+  await reject(kim.rpc('close_expired', { p_employee: kim.id, p_action: 'carry' }))
+  await kim.from('leave_kinds').update({ deducts: false }).eq('id', 'full')
+  await kim.from('leave_payouts').delete().eq('employee_id', kim.id)
+  assert.equal((await admin.from('leave_kinds').select('deducts').eq('id', 'full').single()).data.deducts, true)
+  assert.equal((await kim.from('leave_payouts').select('id')).data.length, 1)
+  assert.ifError((await admin.from('leave_payouts').delete().in('employee_id', [kim.id, lee.id])).error)
 })
 
 test('등록한 직급이 저장되고 관리자가 바꿀 수 있다', async () => {

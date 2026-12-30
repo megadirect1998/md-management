@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -qf supabase/tests/leave.sql && node --test supabase/tests/api.test.js"
+    "test": "psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -qf supabase/tests/leave.sql && node --test supabase/tests/*.test.js"
   },
   "repository": {
     "type": "git",
