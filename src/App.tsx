@@ -2,9 +2,9 @@ import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { Calendar, Employees, Holidays, Inbox } from './Admin'
 import logo from './logo.png'
-import { db, get, useData, type Employee } from './lib'
+import { db, get, loginEmail, useData, type Employee } from './lib'
 import { MyLeave } from './MyLeave'
-import { commaToDot, Form, Problem } from './ui'
+import { Form, Problem } from './ui'
 
 const PAGES = { my: '내 연차', inbox: '승인함', employees: '직원', calendar: '달력', holidays: '공휴일' }
 type Page = keyof typeof PAGES
@@ -27,14 +27,14 @@ function Login() {
     <main className="entry">
       <Logo />
       <h1>인사관리</h1>
-      <Form label="로그인" submit={async ({ email, password }) => {
-        const { error } = await db.auth.signInWithPassword({ email, password })
+      <Form label="로그인" submit={async ({ employee_no, password }) => {
+        const { error } = await db.auth.signInWithPassword({ email: loginEmail(employee_no), password })
         if (error) {
           throw new Error(error.code === 'invalid_credentials'
-            ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 후 다시 시도하세요.')
+            ? '사번이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 후 다시 시도하세요.')
         }
       }}>
-        <label>이메일<input name="email" type="email" onInput={commaToDot} autoComplete="username" required /></label>
+        <label>사번<input name="employee_no" autoComplete="username" autoCapitalize="none" required /></label>
         <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
       </Form>
       <p className="hint">비밀번호를 잊었다면 관리자에게 재발급을 요청하세요.</p>

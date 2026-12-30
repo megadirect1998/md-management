@@ -4,6 +4,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-region',
 }
+// 로그인 서버는 이메일만 받으므로 사번을 내부용 주소로 바꾼다. src/lib.ts의 loginEmail과 같아야 한다.
+const loginEmail = (no: string) => `${no.toLowerCase()}@employee.invalid`
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors })
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -31,20 +33,38 @@ Deno.serve(async (req) => {
       return json({ password })
     }
 
+    const employee_no = String(body.employee_no ?? '').trim()
+    if (!/^[A-Za-z0-9-]{1,20}$/.test(employee_no)) {
+      return json({ error: '사번은 영문, 숫자, 하이픈(-)으로 20자까지 입력하세요.' }, 400)
+    }
+    const taken = () => json({ error: '이미 등록된 사번입니다.' }, 409)
+
+    if (body.action === 'set_no') {
+      const { data: before } = await db.from('employees').select('employee_no').eq('id', body.id).maybeSingle()
+      if (!before) return json({ error: '직원을 찾을 수 없습니다.' }, 404)
+      const { error } = await db.from('employees').update({ employee_no }).eq('id', body.id)
+      if (error?.code === '23505') return taken()
+      if (error) throw error
+      const changed = await db.auth.admin.updateUserById(body.id, { email: loginEmail(employee_no), email_confirm: true })
+      if (changed.error) {
+        await db.from('employees').update(before).eq('id', body.id)
+        throw changed.error
+      }
+      return json({})
+    }
+
     if (body.action === 'create') {
       const { name, department, job_title, hired_on, is_admin } = body
-      const email = String(body.email ?? '').trim().toLowerCase()
-      if (!String(name ?? '').trim() || !email || !hired_on) {
-        return json({ error: '이름, 이메일, 입사일을 입력하세요.' }, 400)
+      if (!String(name ?? '').trim() || !hired_on) {
+        return json({ error: '이름, 사번, 입사일을 입력하세요.' }, 400)
       }
-      const created = await db.auth.admin.createUser({ email, password, email_confirm: true })
+      const created = await db.auth.admin.createUser({ email: loginEmail(employee_no), password, email_confirm: true })
       if (created.error) {
-        if (created.error.code === 'email_exists') return json({ error: '이미 등록된 이메일입니다.' }, 409)
-        if (created.error.code === 'validation_failed') return json({ error: '이메일 형식을 확인하세요.' }, 400)
+        if (created.error.code === 'email_exists') return taken()
         throw created.error
       }
       const { error } = await db.from('employees').insert({
-        id: created.data.user.id, name: name.trim(), email, department: department ?? '',
+        id: created.data.user.id, name: name.trim(), employee_no, department: department ?? '',
         job_title: job_title ?? '', hired_on, is_admin: !!is_admin,
       })
       if (error) {

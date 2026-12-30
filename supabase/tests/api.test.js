@@ -9,7 +9,9 @@ const url = process.env.SUPABASE_URL ?? env.API_URL
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
 const service = createClient(url, env.SERVICE_ROLE_KEY, options)
 const run = Date.now()
+const no = (n) => `${n}-${run}`
 const mail = (n) => `${n}-${run}@example.com`
+const noMail = (n) => `${no(n)}@employee.invalid`
 const sql = (q) => execFileSync('psql', [env.DB_URL, '-v', 'ON_ERROR_STOP=1', '-qAtc', q])
 
 async function login(email, password) {
@@ -20,7 +22,7 @@ async function login(email, password) {
   return c
 }
 const create = (c, name) => c.functions.invoke('admin-users', {
-  body: { action: 'create', name, email: mail(name), department: '', job_title: '대리', hired_on: '2020-01-01' },
+  body: { action: 'create', name, employee_no: no(name), department: '', job_title: '대리', hired_on: '2020-01-01' },
 })
 const reject = async (query) => assert.ok((await query).error, '거부되어야 한다')
 
@@ -37,12 +39,12 @@ before(async () => {
   const made = await Promise.all(['kim', 'lee'].map((n) => create(admin, n)))
   made.forEach((m) => assert.ifError(m.error))
   leePassword = made[1].data.password
-  ;[kim, lee] = await Promise.all(['kim', 'lee'].map((n, i) => login(mail(n), made[i].data.password)))
+  ;[kim, lee] = await Promise.all(['kim', 'lee'].map((n, i) => login(noMail(n), made[i].data.password)))
 })
 after(() => {
-  const ids = `select id from auth.users where email like '%-${run}@example.com'`
+  const ids = `select id from auth.users where email like '%-${run}@%'`
   sql(`delete from leave_requests where employee_id in (${ids}); delete from leave_adjustments where employee_id in (${ids});
-    delete from employees where id in (${ids}); delete from auth.users where email like '%-${run}@example.com'`)
+    delete from employees where id in (${ids}); delete from auth.users where email like '%-${run}@%'`)
 })
 
 test('공개 회원가입은 막혀 있다', async () => {
@@ -102,12 +104,23 @@ test('자신의 관리자 권한은 해제할 수 없다', async () => {
   await reject(admin.from('employees').update({ is_admin: false }).eq('id', admin.id))
 })
 
-test('중복 이메일은 알리고, 비밀번호를 재발급하면 이전 것은 쓸 수 없다', async () => {
+test('중복 사번은 알리고, 비밀번호를 재발급하면 이전 것은 쓸 수 없다', async () => {
   assert.equal((await create(admin, 'kim')).error.context.status, 409)
   const { data, error } = await admin.functions.invoke('admin-users', { body: { action: 'reset', id: lee.id } })
   assert.ifError(error)
-  await login(mail('lee'), data.password)
-  await assert.rejects(login(mail('lee'), leePassword))
+  await login(noMail('lee'), data.password)
+  await assert.rejects(login(noMail('lee'), leePassword))
+})
+
+test('사번을 넣으면 이메일 대신 사번으로 로그인하고, 쓰는 사번은 넣을 수 없다', async () => {
+  const set = (c, employee_no) => c.functions.invoke('admin-users', { body: { action: 'set_no', id: admin.id, employee_no } })
+  assert.equal((await set(admin, no('KIM'))).error.context.status, 409)
+  assert.equal((await set(admin, 'a@b')).error.context.status, 400)
+  assert.equal((await set(kim, no('boss'))).error.context.status, 403)
+  await reject(admin.from('employees').update({ employee_no: no('boss') }).eq('id', admin.id))
+  assert.ifError((await set(admin, no('Boss'))).error)
+  await login(noMail('boss'), 'admin-pass-1')
+  await assert.rejects(login(mail('admin'), 'admin-pass-1'))
 })
 
 test('퇴사 처리하면 남아 있는 로그인으로 조회와 신청을 할 수 없다', async () => {

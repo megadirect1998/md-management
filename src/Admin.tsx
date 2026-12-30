@@ -3,7 +3,7 @@ import {
   db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
   type Balance, type Employee, type Holiday, type Leave,
 } from './lib'
-import { Badge, commaToDot, Dialog, Form, Problem } from './ui'
+import { Badge, Dialog, Form, Problem } from './ui'
 
 export function Inbox() {
   const [target, setTarget] = useState<{ leave: Leave; status: 'rejected' | 'cancelled' }>()
@@ -77,7 +77,7 @@ export function Inbox() {
 export function Employees({ me }: { me: string }) {
   const [editing, setEditing] = useState<Employee | 'new'>()
   const [adjusting, setAdjusting] = useState<Employee>()
-  const [issued, setIssued] = useState<{ email: string; password: string }>()
+  const [issued, setIssued] = useState<{ who: string; password: string }>()
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
     const [employees, balances] = await Promise.all([
@@ -100,12 +100,13 @@ export function Employees({ me }: { me: string }) {
       <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차 현황">
         <table>
           <thead>
-            <tr><th>이름</th><th>부서</th><th>직급</th><th>입사일</th><th className="n">발생</th><th className="n">조정</th>
+            <tr><th>사번</th><th>이름</th><th>부서</th><th>직급</th><th>입사일</th><th className="n">발생</th><th className="n">조정</th>
               <th className="n">사용</th><th className="n">대기</th><th className="n">잔여</th><th>사용 기한</th><th><span className="sr">관리</span></th></tr>
           </thead>
           <tbody>
             {data.map(({ e, b }) => (
               <tr key={e.id} className={e.active ? '' : 'left'}>
+                <td>{e.employee_no ?? '미지정'}</td>
                 <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ' (관리자)'}</th>
                 <td>{e.department}</td><td>{e.job_title}</td><td>{e.hired_on}</td>
                 <td className="n">{b.granted}</td><td className="n">{b.adjusted}</td><td className="n">{b.approved}</td>
@@ -117,7 +118,7 @@ export function Employees({ me }: { me: string }) {
                     if (!confirm(`${e.name}의 비밀번호를 재발급할까요? 지금 비밀번호는 쓸 수 없게 됩니다.`)) return
                     setError('')
                     try {
-                      setIssued({ email: e.email, ...(await account({ action: 'reset', id: e.id })) })
+                      setIssued({ who: e.name, ...(await account({ action: 'reset', id: e.id })) })
                     } catch (err) {
                       setError((err as Error).message)
                     }
@@ -132,10 +133,11 @@ export function Employees({ me }: { me: string }) {
       {editing && (
         <Dialog title={editing === 'new' ? '직원 등록' : '직원 정보 수정'} onClose={() => setEditing(undefined)}>
           <EmployeeForm employee={editing === 'new' ? undefined : editing} self={editing !== 'new' && editing.id === me}
-            close={() => setEditing(undefined)} save={async (values, email) => {
+            close={() => setEditing(undefined)} save={async (values, employee_no) => {
               if (editing === 'new') {
-                setIssued({ email, ...(await account({ action: 'create', email, ...values })) })
+                setIssued({ who: `${values.name}(사번 ${employee_no})`, ...(await account({ action: 'create', employee_no, ...values })) })
               } else {
+                if (employee_no !== (editing.employee_no ?? '')) await account({ action: 'set_no', id: editing.id, employee_no })
                 await get(db.from('employees').update(values).eq('id', editing.id))
               }
               setEditing(undefined)
@@ -146,7 +148,7 @@ export function Employees({ me }: { me: string }) {
       {adjusting && <Adjust employee={adjusting} close={() => setAdjusting(undefined)} done={reload} />}
       {issued && (
         <Dialog title="임시 비밀번호" onClose={() => setIssued(undefined)}>
-          <p>{issued.email} 계정의 임시 비밀번호입니다. 닫으면 다시 볼 수 없으니 지금 직원에게 전달하세요.</p>
+          <p>{issued.who} 직원의 임시 비밀번호입니다. 닫으면 다시 볼 수 없으니 지금 직원에게 전달하세요.</p>
           <p className="password">{issued.password}</p>
           <div className="actions"><button className="primary" onClick={() => setIssued(undefined)}>닫기</button></div>
         </Dialog>
@@ -157,14 +159,15 @@ export function Employees({ me }: { me: string }) {
 
 function EmployeeForm({ employee: e, self, close, save }: {
   employee?: Employee; self: boolean; close: () => void
-  save: (values: Partial<Employee>, email: string) => Promise<void>
+  save: (values: Partial<Employee>, employee_no: string) => Promise<void>
 }) {
   return (
-    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, email, is_admin, left }) =>
+    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, is_admin, left }) =>
       save({ name: name.trim(), department: department.trim(), job_title: job_title.trim(), hired_on,
-        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, email)}>
+        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no.trim())}>
+      <label>사번<input name="employee_no" defaultValue={e?.employee_no ?? ''} pattern="[A-Za-z0-9\-]{1,20}" title="영문, 숫자, 하이픈(-)으로 20자까지"
+        required={!e || !!e.employee_no} /></label>
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
-      {!e && <label>이메일<input name="email" type="email" onInput={commaToDot} required /></label>}
       <label>부서<input name="department" defaultValue={e?.department} /></label>
       <label>직급<input name="job_title" defaultValue={e?.job_title} /></label>
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>

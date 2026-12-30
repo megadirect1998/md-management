@@ -1,14 +1,9 @@
-import { useEffect, useRef, useState, type InputEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { STATUS, type Status } from './lib'
 
 export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{STATUS[status]}</span>
 
 export const Problem = ({ text }: { text?: string }) => (text ? <p className="problem" role="alert">{text}</p> : null)
-
-// 이메일에는 쉼표를 쓸 수 없으므로 점을 잘못 누른 것으로 본다.
-export const commaToDot = ({ currentTarget: input }: InputEvent<HTMLInputElement>) => {
-  if (input.value.includes(',')) input.value = input.value.replaceAll(',', '.')
-}
 
 /** 제출 중 중복 클릭을 막고, 실패하면 이유를 양식 안에 보여준다. */
 export function Form({ submit, label, children, onCancel, danger }: {

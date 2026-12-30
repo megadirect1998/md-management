@@ -4,9 +4,13 @@ import { useCallback, useEffect, useState } from 'react'
 export const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
 export type Employee = {
-  id: string; name: string; email: string; department: string; job_title: string; hired_on: string
+  id: string; name: string; employee_no: string | null; department: string; job_title: string; hired_on: string
   is_admin: boolean; active: boolean; must_change_password: boolean
 }
+// 로그인 서버는 이메일만 받으므로 사번을 내부용 주소로 바꾼다. admin-users 함수와 같아야 한다.
+// 사번이 아직 없는 기존 계정은 이메일로 로그인한다.
+export const loginEmail = (id: string) => (id.includes('@') ? id : `${id.trim()}@employee.invalid`).trim().toLowerCase()
+
 export type Kind = 'full' | 'am' | 'pm'
 export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type Leave = {
