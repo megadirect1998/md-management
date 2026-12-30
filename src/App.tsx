@@ -10,8 +10,8 @@ import { MyLeave } from './MyLeave'
 import { Dialog, EmployeeNo, Form, Problem } from './ui'
 
 const PAGES = {
-  dashboard: '대시보드', status: '연차 현황', payouts: '연차수당', inbox: '승인함',
-  calendar: '달력', my: '내 연차', employees: '직원', settings: '설정',
+  dashboard: '대시보드', status: '연차 현황', inbox: '승인함',
+  calendar: '달력', my: '내 연차', employees: '직원', payouts: '연차수당', settings: '설정',
 }
 type Page = keyof typeof PAGES
 const pageFromUrl = () => location.hash.slice(1) as Page
