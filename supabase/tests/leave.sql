@@ -93,6 +93,19 @@ begin
   assert (select year_start = '2027-01-01' and year_end = '2027-12-31' from public.leave_balances('2027-01-01') where employee_id = u), '2027년';
   assert (select year_end = '2026-03-07' from public.leave_balances('2026-01-10') where employee_id = u), '그 전은 입사일 기준';
 
+  -- 대표는 연차가 생기지 않아 차감되는 휴가를 신청할 수 없고, 직급을 바꾸면 다시 생긴다.
+  update public.employees set job_title = '대표' where id = u;
+  assert (select bool_and(granted = 0) from unnest(array['2026-12-31', '2027-01-01', '2030-06-01']::date[]) d,
+    public.leave_balances(d) where employee_id = u), '대표';
+  begin
+    perform public.request_leave('full', m + 35, m + 35);
+    raise exception 'accepted';
+  exception when others then assert sqlerrm = '남은 연차가 부족합니다.', sqlerrm;
+  end;
+  perform public.request_leave('sick', m + 35, m + 35);
+  update public.employees set job_title = '팀장' where id = u;
+  assert (select granted = 17 from public.leave_balances('2027-01-01') where employee_id = u), '직급 변경';
+
   -- 기한이 끝난 연차 정리: 이월은 올해로 옮기고, 수당은 하루 금액으로 계산하며, 두 번 정리할 수 없다.
   update public.employees set hired_on = '2025-02-15', is_admin = true, can_edit = true where id = u;
   delete from public.leave_requests where employee_id = u;
