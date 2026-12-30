@@ -280,7 +280,7 @@ export function Calendar() {
           const off = holiday || weekday === 0 || weekday === 6
           return (
             <li key={day} style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-              className={`${holiday ? 'holiday' : ''} ${holiday || weekday === 0 ? 'red' : weekday === 6 ? 'blue' : ''} ${day === today() ? 'today' : ''}`}>
+              className={`${off ? 'holiday' : ''} ${day === today() ? 'today' : ''}`}>
               <time dateTime={day}>{i + 1}</time>
               {holiday && <small>{holiday.name}</small>}
               {!off && data?.leaves.filter((l) => l.start_date <= day && day <= l.end_date).map((l) => (
@@ -293,7 +293,7 @@ export function Calendar() {
           )
         })}
       </ol>
-      <p className="hint">남색은 승인, 노란색은 승인 대기, 빨간색은 공휴일입니다.</p>
+      <p className="hint">남색은 승인, 노란색은 승인 대기, 빨간색은 주말과 공휴일입니다.</p>
     </>
   )
 }

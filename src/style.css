@@ -9,7 +9,6 @@
   --haze: rgb(255 255 255 / 0.45);
   --sand: #f7f5ef;
   --red: #b4322a;
-  --blue: #1a72aa;
   font: 14px/1.55 'Pretendard Variable', system-ui, sans-serif;
   color: var(--ink);
   background: var(--sand);
@@ -127,8 +126,7 @@ dialog .actions { margin-top: 1.25rem; }
 
 .week, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .week span { padding: 0.35rem 0.4rem; font-weight: 600; }
-.week span:first-child, .red time, .red small { color: var(--red); }
-.week span:last-child, .blue time { color: var(--blue); }
+.week span:first-child, .week span:last-child, .holiday time, .holiday small { color: var(--red); }
 .month { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .month li { min-height: 6.25rem; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); }
 .month .holiday { background: #fdf0ee; }
