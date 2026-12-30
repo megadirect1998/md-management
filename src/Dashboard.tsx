@@ -1,4 +1,4 @@
-import { db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData, type Balance, type Employee, type Leave } from './lib'
+import { byEmployeeNo, db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData, type Balance, type Employee, type Leave } from './lib'
 import { Badge, Problem } from './ui'
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
@@ -13,7 +13,7 @@ export function Dashboard() {
   const { data, error } = useData(async () => {
     const leaves = () => db.from('leave_requests').select(LEAVE_COLUMNS)
     const [employees, balances, workday, off, pending, upcoming, taken] = await Promise.all([
-      get<Employee[]>(db.from('employees').select('*').eq('active', true).order('name')),
+      get<Employee[]>(db.from('employees').select('*').eq('active', true)),
       get<Balance[]>(db.rpc('leave_balances')),
       get<number>(db.rpc('leave_days', { p_kind: 'full', p_start: now, p_end: now })),
       get<Leave[]>(leaves().eq('status', 'approved').lte('start_date', now).gte('end_date', now)),
@@ -23,7 +23,7 @@ export function Dashboard() {
       get<{ start_date: string; days: number }[]>(db.from('leave_requests').select('start_date, days')
         .eq('status', 'approved').gte('start_date', `${year}-01-01`).lte('start_date', `${year}-12-31`)),
     ])
-    const staff = employees.map((e) => {
+    const staff = employees.sort(byEmployeeNo).map((e) => {
       const b = balances.find((x) => x.employee_id === e.id)!
       return { e, b, total: b.granted + b.adjusted }
     })

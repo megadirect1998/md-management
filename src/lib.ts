@@ -11,6 +11,10 @@ export type Employee = {
 // 사번이 아직 없는 기존 계정은 이메일로 로그인한다.
 export const loginEmail = (id: string) => (id.includes('@') ? id : `${id.trim()}@employee.invalid`).trim().toLowerCase()
 
+// 사번은 글자라서 숫자 크기로 비교한다(2 < 10). 사번이 없으면 맨 뒤로 보낸다.
+export const byEmployeeNo = (a: Pick<Employee, 'employee_no'>, b: Pick<Employee, 'employee_no'>) =>
+  (a.employee_no ?? '\uffff').localeCompare(b.employee_no ?? '\uffff', 'en', { numeric: true })
+
 export type Kind = 'full' | 'am' | 'pm'
 export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type Leave = {

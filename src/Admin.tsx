@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
+  byEmployeeNo, db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData,
   type Balance, type Employee, type Holiday, type Leave,
 } from './lib'
 import { Badge, Dialog, Form, Problem } from './ui'
@@ -81,10 +81,10 @@ export function Employees({ me }: { me: string }) {
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
     const [employees, balances] = await Promise.all([
-      get<Employee[]>(db.from('employees').select('*').order('active', { ascending: false }).order('name')),
+      get<Employee[]>(db.from('employees').select('*')),
       get<Balance[]>(db.rpc('leave_balances')),
     ])
-    return employees.map((e) => ({ e, b: balances.find((b) => b.employee_id === e.id)! }))
+    return employees.sort((a, b) => Number(b.active) - Number(a.active) || byEmployeeNo(a, b)).map((e) => ({ e, b: balances.find((b) => b.employee_id === e.id)! }))
   })
   if (loadError) return <Problem text={loadError} />
   if (!data) return null
