@@ -150,22 +150,54 @@ dialog .actions { margin-top: 1.25rem; }
   .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 48rem) {
-  nav { order: 1; width: 100%; }
-  nav a, button.menu { gap: 0.4rem; padding: 0.5rem 0.65rem; }
-  .brand span { display: none; }
-  .brand .logo { width: 7.5rem; }
-  .who button.menu { font-size: 0; }
-  .banner { height: 5rem; }
-  .banner p { left: 1.25rem; top: 0.8rem; }
-  .content { margin: 1rem 1rem 3rem; }
-  .card, .night { padding: 1rem; }
-  .dash { gap: 0.75rem; }
-  .unit { display: none; }
-  .dash .h { grid-column: 1 / -1; }
-  .entry { margin: 1rem; padding: 1.5rem; }
-  .month li { padding: 0.25rem 0.1rem; }
-  .off { padding: 0.05rem 0.2rem; font-size: 11px; }
-  .month small { font-size: 11px; }
+  :root { font-size: 15px; }
   /* iPhone은 16px보다 작은 입력칸을 누르면 화면을 확대한다. */
   input { font-size: 16px !important; }
+  button { min-height: 44px; }
+
+  header { position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; padding: 0.5rem 1rem; }
+  .brand .logo { width: 7.5rem; padding: 0.35rem 0.5rem; }
+  .who button.menu { justify-content: center; width: 44px; padding: 0; font-size: 0; }
+  .who .icon { width: 22px; height: 22px; }
+  nav { position: fixed; inset: auto 0 0; z-index: 2; gap: 0; padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
+  nav a { flex: 1; flex-direction: column; gap: 0.1rem; min-width: 0; padding: 0.4rem 0; color: var(--muted); font-size: 12px; }
+  nav a[aria-current] { background: var(--mist); }
+  nav:not(:has(a + a)) { display: none; }
+
+  .banner { height: 4.5rem; }
+  .banner p { left: 1.25rem; top: 0.8rem; }
+  .scene circle { display: none; }
+  .content { margin: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
+  .card, .night { padding: 1.1rem; }
+  .dash { gap: 0.75rem; }
+  .dash .h { grid-column: 1 / -1; }
+  .unit { display: none; }
+  .entry { margin: 1rem; padding: 1.5rem; }
+  .entry form button, button.gold { width: 100%; }
+
+  .title .actions, .rows .actions, .rows li > button { flex: 1 1 100%; }
+  .title .actions button, .rows .actions button, dialog .actions button { flex: 1; }
+  .rows li:not(:has(.badge)) > div { flex: 1 1 0; }
+  .rows li:not(:has(.badge)) > button { flex: none; }
+  dialog { width: 100%; max-width: none; max-height: 90dvh; margin: auto 0 0; padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+
+  /* 직원 표를 한 사람씩 카드로 보여준다. */
+  thead { display: none; }
+  table, tbody { display: block; }
+  tr { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.35rem 0; padding: 1rem 0; border-top: 1px solid var(--line); }
+  td, tr > th { grid-column: span 5; padding: 0; border: 0; white-space: normal; }
+  tr > th { order: -1; grid-column: 1 / -1; font-size: 1.15rem; }
+  td[data-label]::before { content: attr(data-label) ' '; color: var(--muted); font-weight: 400; }
+  td.n { grid-column: span 2; margin-top: 0.4rem; padding: 0.4rem 0; background: var(--mist); text-align: center; }
+  td.n::before { display: block; font-size: 0.85rem; }
+  td[data-label='사용 기한'] { grid-column: 1 / -1; margin-top: 0.3rem; }
+  td.actions { display: flex; flex-wrap: nowrap; grid-column: 1 / -1; margin-top: 0.4rem; }
+  td.actions button { flex: 1 1 auto; margin: 0; min-height: 44px; padding: 0.15rem 0.4rem; }
+
+  .month { margin: 0 -0.6rem; }
+  .week { margin: 0 -0.6rem; }
+  .month li { min-height: 5.25rem; padding: 0.25rem 1px; text-align: center; }
+  .week span { padding: 0.35rem 0; text-align: center; }
+  .off { padding: 0.1rem 0; font-size: 12px; line-height: 1.35; }
+  .month small { font-size: 11px; font-weight: 500; }
 }

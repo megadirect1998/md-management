@@ -106,11 +106,11 @@ export function Employees({ me }: { me: string }) {
           <tbody>
             {data.map(({ e, b }) => (
               <tr key={e.id} className={e.active ? '' : 'left'}>
-                <td>{e.employee_no ?? '미지정'}</td>
+                <td data-label="사번">{e.employee_no ?? '미지정'}</td>
                 <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ' (관리자)'}</th>
-                <td>{e.department}</td><td>{e.job_title}</td><td>{e.hired_on}</td>
-                <td className="n">{b.granted}</td><td className="n">{b.adjusted}</td><td className="n">{b.approved}</td>
-                <td className="n">{b.pending}</td><td className="n"><b>{b.remaining}</b></td><td>{b.year_end}</td>
+                <td data-label="부서">{e.department}</td><td data-label="직급">{e.job_title}</td><td data-label="입사일">{e.hired_on}</td>
+                <td className="n" data-label="발생">{b.granted}</td><td className="n" data-label="조정">{b.adjusted}</td><td className="n" data-label="사용">{b.approved}</td>
+                <td className="n" data-label="대기">{b.pending}</td><td className="n" data-label="잔여"><b>{b.remaining}</b></td><td data-label="사용 기한">{b.year_end}</td>
                 <td className="actions">
                   <button onClick={() => setEditing(e)}>수정</button>
                   <button onClick={() => setAdjusting(e)}>일수 조정</button>
