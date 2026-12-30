@@ -84,7 +84,7 @@ begin
   assert c.urge_from = '2027-10-01' and c.assign_by = '2027-11-30', c::text;
 
   -- 기한이 끝난 연차 정리: 이월은 올해로 옮기고, 수당은 하루 금액으로 계산하며, 두 번 정리할 수 없다.
-  update public.employees set hired_on = (t - interval '2 years 1 month')::date, is_admin = true where id = u;
+  update public.employees set hired_on = (t - interval '2 years 1 month')::date, is_admin = true, can_edit = true where id = u;
   delete from public.leave_requests where employee_id = u;
   assert (select remaining = 15 from public.expired_leaves() where employee_id = u), '지난 연차 15일';
   perform public.close_expired(u, 'carry');

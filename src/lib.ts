@@ -5,7 +5,7 @@ export const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.en
 
 export type Employee = {
   id: string; name: string; employee_no: string | null; department: string; job_title: string; hired_on: string
-  is_admin: boolean; active: boolean; must_change_password: boolean
+  is_admin: boolean; can_edit: boolean; active: boolean; must_change_password: boolean
 }
 // 로그인 서버는 이메일만 받으므로 사번을 내부용 주소로 바꾼다. admin-users 함수와 같아야 한다.
 export const loginEmail = (employeeNo: string) => `${employeeNo}@employee.invalid`.toLowerCase()

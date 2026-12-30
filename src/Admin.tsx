@@ -5,7 +5,7 @@ import {
 } from './lib'
 import { amountOf, Badge, Dialog, EmployeeNo, Form, Money, Problem } from './ui'
 
-export function Inbox() {
+export function Inbox({ edit }: { edit: boolean }) {
   const [target, setTarget] = useState<{ leave: Leave; status: 'rejected' | 'cancelled' }>()
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
@@ -38,7 +38,7 @@ export function Inbox() {
       <Problem text={error} />
       {data.pending.length === 0 && <p className="empty">처리할 신청이 없습니다.</p>}
       <ul className="rows">
-        {data.pending.map((l) => row(l, (
+        {data.pending.map((l) => row(l, edit && (
           <div className="actions">
             <button className="primary" onClick={async () => {
               setError('')
@@ -52,7 +52,7 @@ export function Inbox() {
       <h2>처리한 신청</h2>
       {data.decided.length === 0 && <p className="empty">아직 처리한 신청이 없습니다.</p>}
       <ul className="rows">
-        {data.decided.map((l) => row(l, l.status === 'approved' &&
+        {data.decided.map((l) => row(l, edit && l.status === 'approved' &&
           <button onClick={() => setTarget({ leave: l, status: 'cancelled' })}>승인 취소</button>))}
       </ul>
       {target && (
@@ -74,7 +74,7 @@ export function Inbox() {
   )
 }
 
-export function Employees({ me }: { me: string }) {
+export function Employees({ me, edit }: { me: string; edit: boolean }) {
   const [editing, setEditing] = useState<Employee | 'new'>()
   const [adjusting, setAdjusting] = useState<Employee>()
   const [issued, setIssued] = useState<{ who: string; password: string }>()
@@ -98,7 +98,7 @@ export function Employees({ me }: { me: string }) {
     <>
       <div className="title">
         <h1>직원 {data.employees.filter((e) => e.active).length}명</h1>
-        <button className="primary" onClick={() => setEditing('new')}>직원 등록</button>
+        {edit && <button className="primary" onClick={() => setEditing('new')}>직원 등록</button>}
       </div>
       <Problem text={error} />
       <div className="scroll" tabIndex={0} role="region" aria-label="직원 목록">
@@ -110,13 +110,13 @@ export function Employees({ me }: { me: string }) {
             {data.employees.map((e) => (
               <tr key={e.id} className={e.active ? '' : 'left'}>
                 <td data-label="사번">{e.employee_no ?? '미지정'}</td>
-                <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ' (관리자)'}</th>
+                <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ` (${e.can_edit ? '최고관리자' : '관리자'})`}</th>
                 <td data-label="부서">{e.department}</td><td data-label="직급">{e.job_title}</td><td data-label="입사일">{e.hired_on}</td>
                 <td className="n wide" data-label="월 통상임금">{data.wages.has(e.id) ? won(data.wages.get(e.id)!) : '미입력'}</td>
                 <td className="actions">
-                  <button onClick={() => setEditing(e)}>수정</button>
-                  <button onClick={() => setAdjusting(e)}>일수 조정</button>
-                  <button onClick={async () => {
+                  {edit && <button onClick={() => setEditing(e)}>수정</button>}
+                  <button onClick={() => setAdjusting(e)}>{edit ? '일수 조정' : '조정 내역'}</button>
+                  {edit && <button onClick={async () => {
                     if (!confirm(`${e.name}의 비밀번호를 재발급할까요? 지금 비밀번호는 쓸 수 없게 됩니다.`)) return
                     setError('')
                     try {
@@ -124,7 +124,7 @@ export function Employees({ me }: { me: string }) {
                     } catch (err) {
                       setError((err as Error).message)
                     }
-                  }}>비밀번호 재발급</button>
+                  }}>비밀번호 재발급</button>}
                 </td>
               </tr>
             ))}
@@ -157,7 +157,7 @@ export function Employees({ me }: { me: string }) {
             }} />
         </Dialog>
       )}
-      {adjusting && <Adjust employee={adjusting} close={() => setAdjusting(undefined)} done={reload} />}
+      {adjusting && <Adjust edit={edit} employee={adjusting} close={() => setAdjusting(undefined)} done={reload} />}
       {issued && (
         <Dialog title="임시 비밀번호" onClose={() => setIssued(undefined)}>
           <p>{issued.who} 직원의 임시 비밀번호입니다. 닫으면 다시 볼 수 없으니 지금 직원에게 전달하세요.</p>
@@ -170,6 +170,8 @@ export function Employees({ me }: { me: string }) {
 }
 
 export type Choice = { kind: 'department' | 'job_title'; name: string }
+
+const ROLES = { staff: '일반 직원', admin: '관리자(보기만)', editor: '최고관리자' }
 
 function EmployeeForm({ employee: e, self, choices, wage, close, save }: {
   employee?: Employee; self: boolean; choices: Choice[]; wage?: number; close: () => void
@@ -185,16 +187,23 @@ function EmployeeForm({ employee: e, self, choices, wage, close, save }: {
     </fieldset>
   )
   return (
-    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, monthly, is_admin, left }) =>
+    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, monthly, role, left }) =>
       save({ name: name.trim(), department, job_title, hired_on,
-        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no), amountOf(monthly))}>
+        ...(!self && { is_admin: role !== 'staff', can_edit: role === 'editor' }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no), amountOf(monthly))}>
       <EmployeeNo value={e?.employee_no ?? undefined} required={!e || !!e.employee_no} />
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
       {chips('department', '부서')}
       {chips('job_title', '직급')}
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>
       <Money name="monthly" label="월 통상임금(원, 관리자만 봄)" value={wage} />
-      {!self && <label className="check"><input name="is_admin" type="checkbox" defaultChecked={e?.is_admin} />관리자 권한</label>}
+      {!self && (
+        <fieldset className="chips">
+          <legend>권한</legend>
+          {Object.entries(ROLES).map(([value, label]) => (
+            <label key={value}><input type="radio" name="role" value={value} defaultChecked={value === (e?.can_edit ? 'editor' : e?.is_admin ? 'admin' : 'staff')} />{label}</label>
+          ))}
+        </fieldset>
+      )}
       {e && !self && <label className="check"><input name="left" type="checkbox" defaultChecked={!e.active} />퇴사(로그인 차단)</label>}
     </Form>
   )
@@ -205,17 +214,19 @@ const REASONS = {
   빼기: ['도입 전 사용', '회사 공동휴무', '미개근', '초과 사용', '기타'],
 }
 
-function Adjust({ employee, close, done }: { employee: Employee; close: () => void; done: () => void }) {
+function Adjust({ edit, employee, close, done }: { edit: boolean; employee: Employee; close: () => void; done: () => void }) {
   const { data, error, reload } = useData(() => get<{ id: string; applies_on: string; days: number; reason: string }[]>(
     db.from('leave_adjustments').select('id, applies_on, days, reason').eq('employee_id', employee.id).order('applies_on', { ascending: false })))
   return (
-    <Dialog title={`${employee.name} 일수 조정`} onClose={close}>
-      <p>사유를 고르면 더하기와 빼기가 정해집니다. 적용일이 속한 근속연도에 반영됩니다.</p>
+    <Dialog title={`${employee.name} ${edit ? '일수 조정' : '조정 내역'}`} onClose={close}>
+      {edit && <p>사유를 고르면 더하기와 빼기가 정해집니다. 적용일이 속한 근속연도에 반영됩니다.</p>}
       <Problem text={error} />
       <ul className="plain">
         {data?.map((a) => <li key={a.id}>{a.applies_on} <b>{a.days > 0 && '+'}{a.days}일</b> {a.reason}</li>)}
       </ul>
-      {data && (
+      {!edit && data?.length === 0 && <p className="empty">조정한 내역이 없습니다.</p>}
+      {!edit && <div className="actions"><button onClick={close}>닫기</button></div>}
+      {edit && data && (
         <Form key={data.length} label="조정 추가" onCancel={close} submit={async ({ applies_on, days, choice, memo }) => {
           const [sign, label] = choice.split(':')
           const note = memo.trim()

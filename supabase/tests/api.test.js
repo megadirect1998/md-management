@@ -34,7 +34,7 @@ const day = (n) => new Date(+monday + n * 864e5).toISOString().slice(0, 10)
 before(async () => {
   const { data, error } = await service.auth.admin.createUser({ email: mail('admin'), password: 'admin-pass-1', email_confirm: true })
   assert.ifError(error)
-  await service.from('employees').insert({ id: data.user.id, name: '관리자', email: mail('admin'), hired_on: '2020-01-01', is_admin: true })
+  await service.from('employees').insert({ id: data.user.id, name: '관리자', email: mail('admin'), hired_on: '2020-01-01', is_admin: true, can_edit: true })
   admin = await login(mail('admin'), 'admin-pass-1')
   const made = await Promise.all(['kim', 'lee'].map((n) => create(admin, n)))
   made.forEach((m) => assert.ifError(m.error))
@@ -121,7 +121,46 @@ test('관리자는 승인, 사유 있는 반려, 승인 취소, 조정을 한다
 })
 
 test('자신의 관리자 권한은 해제할 수 없다', async () => {
-  await reject(admin.from('employees').update({ is_admin: false }).eq('id', admin.id))
+  await reject(admin.from('employees').update({ is_admin: false, can_edit: false }).eq('id', admin.id))
+  await reject(admin.from('employees').update({ can_edit: false }).eq('id', admin.id))
+})
+
+test('관리자는 모두 보지만 아무것도 바꾸지 못한다', async () => {
+  const asked = await kim.rpc('request_leave', { p_kind: 'am', p_start: day(16), p_end: day(16) })
+  assert.ifError(asked.error)
+  await reject(admin.from('employees').update({ can_edit: true }).eq('id', lee.id))
+  assert.ifError((await admin.from('employees').update({ is_admin: true }).eq('id', lee.id)).error)
+  assert.ifError((await admin.from('employee_wages').upsert({ employee_id: kim.id, monthly: 3100000 })).error)
+  try {
+    for (const table of ['employees', 'leave_requests', 'employee_wages', 'choices', 'holidays']) {
+      const [a, b] = await Promise.all([admin, lee].map((c) => c.from(table).select('*', { count: 'exact', head: true })))
+      assert.ok(a.count > 0 && a.count === b.count, table)
+    }
+    await reject(lee.rpc('set_leave_status', { p_id: asked.data, p_status: 'approved' }))
+    await reject(lee.rpc('set_leave_status', { p_id: asked.data, p_status: 'rejected', p_note: 'x' }))
+    await reject(lee.rpc('close_expired', { p_employee: kim.id, p_action: 'carry' }))
+    await reject(lee.from('employee_wages').insert({ employee_id: lee.id, monthly: 1 }))
+    await reject(lee.from('leave_adjustments').insert({ employee_id: lee.id, applies_on: day(0), days: 5, reason: 'x' }))
+    await reject(lee.from('leave_payouts').insert({ employee_id: kim.id, applies_on: day(0), paid_on: day(0), days: 0.5, amount: 1 }))
+    await reject(lee.from('leave_notices').insert({ employee_id: kim.id, year_end: day(1), step: 'urge' }))
+    await reject(lee.from('holidays').insert({ day: day(0), name: 'x' }))
+    await reject(lee.from('leave_kinds').insert({ name: 'x', days: 1, deducts: false }))
+    await reject(lee.from('choices').insert({ kind: 'department', name: 'x' }))
+    // 수정과 삭제는 오류 없이 0건이 되므로 바뀐 행이 없는지 본다.
+    for (const q of [lee.from('employees').update({ can_edit: true }).eq('id', lee.id), lee.from('employees').update({ name: 'x' }).eq('id', kim.id),
+      lee.from('employee_wages').update({ monthly: 1 }).eq('employee_id', kim.id), lee.from('employee_wages').delete().eq('employee_id', kim.id),
+      lee.from('leave_kinds').update({ active: false }).eq('id', 'am'), lee.from('choices').delete().eq('kind', 'department'),
+      lee.from('holidays').delete().gte('day', '2000-01-01')]) assert.deepEqual((await q.select()).data, [])
+    for (const body of [{ action: 'reset', id: kim.id }, { action: 'set_no', id: kim.id, employee_no: no('x') }]) {
+      assert.equal((await lee.functions.invoke('admin-users', { body })).error.context.status, 403)
+    }
+    assert.equal((await create(lee, 'evil')).error.context.status, 403)
+    const own = await lee.rpc('request_leave', { p_kind: 'am', p_start: day(16), p_end: day(16) })
+    assert.ifError(own.error)
+    assert.ifError((await lee.rpc('set_leave_status', { p_id: own.data, p_status: 'cancelled' })).error)
+  } finally {
+    await admin.from('employees').update({ is_admin: false }).eq('id', lee.id)
+  }
 })
 
 test('중복 사번은 알리고, 비밀번호를 재발급하면 이전 것은 쓸 수 없다', async () => {

@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '')
     const { data: { user } } = await db.auth.getUser(token)
     if (!user) return json({ error: '다시 로그인하세요.' }, 401)
-    const { data: caller } = await db.from('employees').select('is_admin, active').eq('id', user.id).maybeSingle()
-    if (!caller?.is_admin || !caller.active) return json({ error: '관리자만 할 수 있습니다.' }, 403)
+    const { data: caller } = await db.from('employees').select('can_edit, active').eq('id', user.id).maybeSingle()
+    if (!caller?.can_edit || !caller.active) return json({ error: '최고관리자만 할 수 있습니다.' }, 403)
 
     const body = await req.json()
     const password = crypto.randomUUID().replaceAll('-', '').slice(0, 12)
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'create') {
-      const { name, department, job_title, hired_on, is_admin } = body
+      const { name, department, job_title, hired_on, is_admin, can_edit } = body
       if (!String(name ?? '').trim() || !hired_on) {
         return json({ error: '이름, 사번, 입사일을 입력하세요.' }, 400)
       }
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await db.from('employees').insert({
         id: created.data.user.id, name: name.trim(), employee_no, department: department ?? '',
-        job_title: job_title ?? '', hired_on, is_admin: !!is_admin,
+        job_title: job_title ?? '', hired_on, is_admin: !!is_admin, can_edit: !!can_edit,
       })
       if (error) {
         await db.auth.admin.deleteUser(created.data.user.id)

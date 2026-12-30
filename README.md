@@ -9,8 +9,8 @@
 4. Authentication > Users에서 첫 관리자의 이메일과 비밀번호로 사용자를 만든다.
 5. SQL Editor에서 이름, 부서, 입사일, 이메일을 바꿔 실행한다.
    ```sql
-   insert into employees (id, name, email, department, hired_on, is_admin, must_change_password)
-   select id, '이름', email, '부서', '2020-01-01', true, false
+   insert into employees (id, name, email, department, hired_on, is_admin, can_edit, must_change_password)
+   select id, '이름', email, '부서', '2020-01-01', true, true, false
    from auth.users where email = '이메일';
    ```
    로그인은 사번으로만 하므로 계정 이메일은 `m440001@employee.invalid`처럼 만들고 `employee_no`에 `M440001`을 넣는다.

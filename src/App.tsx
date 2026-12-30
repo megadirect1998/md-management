@@ -103,6 +103,7 @@ function Home({ id }: { id: string }) {
     )
   }
 
+  const edit = me.data.can_edit
   const pages = (Object.keys(PAGES) as Page[]).filter((p) => p === 'my' || me.data!.is_admin)
   const current = pages.includes(page) ? page : pages[0]
   return (
@@ -122,11 +123,11 @@ function Home({ id }: { id: string }) {
         <div className={['dashboard', 'my', 'payouts', 'settings'].includes(current) ? 'content' : 'content card'}>
           {current === 'dashboard' && <Dashboard />}
           {current === 'my' && <MyLeave id={id} name={me.data.name} />}
-          {current === 'inbox' && <Inbox />}
-          {current === 'employees' && <Employees me={id} />}
-          {current === 'status' && <Status />}
-          {current === 'payouts' && <Payouts />}
-          {current === 'settings' && <Settings />}
+          {current === 'inbox' && <Inbox edit={edit} />}
+          {current === 'employees' && <Employees me={id} edit={edit} />}
+          {current === 'status' && <Status edit={edit} />}
+          {current === 'payouts' && <Payouts edit={edit} />}
+          {current === 'settings' && <Settings edit={edit} />}
         </div>
       </main>
       {changing && (

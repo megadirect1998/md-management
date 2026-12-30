@@ -23,7 +23,7 @@ type Row = Awaited<ReturnType<typeof loadStaff>>[number]
 /** 남은 연차를 수당으로 줄 때의 금액. 급여가 없으면 계산하지 않는다. */
 const leftPay = (r: Row) => (r.daily && r.b.remaining > 0 ? Math.trunc(r.daily * r.b.remaining) : 0)
 
-export function Status() {
+export function Status({ edit }: { edit: boolean }) {
   const [closing, setClosing] = useState(false)
   const { data, error, reload } = useData(loadStaff)
   if (error) return <Problem text={error} />
@@ -50,7 +50,7 @@ export function Status() {
       <div className="title">
         <h1>연차 현황</h1>
         <div className="actions">
-          <button onClick={() => setClosing(true)}>지난 연차 정리</button>
+          {edit && <button onClick={() => setClosing(true)}>지난 연차 정리</button>}
           <button className="primary" onClick={download}>엑셀로 받기</button>
         </div>
       </div>
@@ -121,7 +121,7 @@ function Closing({ staff, close }: { staff: Row[]; close: () => void }) {
   )
 }
 
-export function Payouts() {
+export function Payouts({ edit }: { edit: boolean }) {
   const [paying, setPaying] = useState(false)
   const [waging, setWaging] = useState(false)
   const [error, setError] = useState('')
@@ -147,10 +147,12 @@ export function Payouts() {
     <>
       <section className="card">
         <div className="title"><h1>연차수당</h1>
-          <div className="actions">
-            <button className="primary" onClick={() => setWaging(true)}>월 통상임금 입력</button>
-            <button onClick={() => setPaying(true)}>수당 지급 입력</button>
-          </div>
+          {edit && (
+            <div className="actions">
+              <button className="primary" onClick={() => setWaging(true)}>월 통상임금 입력</button>
+              <button onClick={() => setPaying(true)}>수당 지급 입력</button>
+            </div>
+          )}
         </div>
         <p>남은 연차를 돈으로 줄 때의 금액입니다. 하루 금액 = 월 통상임금 ÷ 209시간 × 8시간</p>
         <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차수당">
@@ -181,12 +183,12 @@ export function Payouts() {
           {payouts.map((p) => (
             <li key={p.id}>
               <div><b>{p.employee.name}</b> {p.days}일 {won(p.amount)}<p>{longDate(p.paid_on)} 지급</p></div>
-              <button aria-label={`${p.employee.name} 지급 내역 삭제`} onClick={async () => {
+              {edit && <button aria-label={`${p.employee.name} 지급 내역 삭제`} onClick={async () => {
                 if (!confirm(`${p.employee.name} ${p.days}일 지급 내역을 삭제할까요? 연차가 다시 늘어납니다.`)) return
                 setError('')
                 await get(db.from('leave_payouts').delete().eq('id', p.id)).catch((err) => setError(err.message))
                 reload()
-              }}>삭제</button>
+              }}>삭제</button>}
             </li>
           ))}
         </ul>
@@ -241,7 +243,7 @@ function Pay({ staff, close, done }: { staff: Row[]; close: () => void; done: ()
   )
 }
 
-export function Settings() {
+export function Settings({ edit }: { edit: boolean }) {
   const [adding, setAdding] = useState<'kind' | 'holiday' | Choice['kind']>()
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
@@ -261,16 +263,16 @@ export function Settings() {
     reload()
   }
   const head = (title: string, target: NonNullable<typeof adding>) => (
-    <div className="between"><h2>{title}</h2><button aria-label={`${title} 추가`} onClick={() => setAdding(target)}>추가</button></div>
+    <div className="between"><h2>{title}</h2>{edit && <button aria-label={`${title} 추가`} onClick={() => setAdding(target)}>추가</button>}</div>
   )
   const list = (title: string, kind: Choice['kind']) => (
-    <section className="card h">
+    <section className="card">
       {head(title, kind)}
       <ul className="rows">
         {data.choices.filter((c) => c.kind === kind).map((c) => (
           <li key={c.name}><div>{c.name}</div>
-            <button aria-label={`${c.name} 삭제`} onClick={() => confirm(`${c.name}을(를) 목록에서 지울까요? 이미 쓰는 직원은 그대로입니다.`)
-              && run(db.from('choices').delete().match({ kind, name: c.name }))}>삭제</button></li>
+            {edit && <button aria-label={`${c.name} 삭제`} onClick={() => confirm(`${c.name}을(를) 목록에서 지울까요? 이미 쓰는 직원은 그대로입니다.`)
+              && run(db.from('choices').delete().match({ kind, name: c.name }))}>삭제</button>}</li>
         ))}
       </ul>
     </section>
@@ -278,29 +280,29 @@ export function Settings() {
   return (
     <>
       <Problem text={error} />
-      <div className="dash">
-        <section className="card h">
+      <div className="halves">
+        <section className="card">
           {head('휴가 종류', 'kind')}
           <ul className="rows">
             {data.kinds.map((k) => (
               <li key={k.id}>
                 <div><b>{k.name}</b> {k.days}일</div>
-                <label className="check"><input type="checkbox" aria-label={`${k.name} 연차에서 빼기`} checked={k.deducts}
+                <label className="check"><input type="checkbox" disabled={!edit} aria-label={`${k.name} 연차에서 빼기`} checked={k.deducts}
                   onChange={() => run(db.from('leave_kinds').update({ deducts: !k.deducts }).eq('id', k.id))} />연차에서 빼기</label>
-                <label className="check"><input type="checkbox" aria-label={`${k.name} 신청 받기`} checked={k.active}
+                <label className="check"><input type="checkbox" disabled={!edit} aria-label={`${k.name} 신청 받기`} checked={k.active}
                   onChange={() => run(db.from('leave_kinds').update({ active: !k.active }).eq('id', k.id))} />신청 받기</label>
               </li>
             ))}
           </ul>
           <p className="hint">바꾼 내용은 새로 신청하는 휴가부터 적용됩니다.</p>
         </section>
-        <section className="card h">
+        <section className="card">
           {head('공휴일', 'holiday')}
           <ul className="rows tall">
             {data.holidays.map((h) => (
               <li key={h.day}><div><b>{longDate(h.day)}</b> {h.name}</div>
-                <button aria-label={`${h.name} 삭제`} onClick={() => confirm(`${longDate(h.day)} ${h.name}을(를) 삭제할까요?`)
-                  && run(db.from('holidays').delete().eq('day', h.day))}>삭제</button></li>
+                {edit && <button aria-label={`${h.name} 삭제`} onClick={() => confirm(`${longDate(h.day)} ${h.name}을(를) 삭제할까요?`)
+                  && run(db.from('holidays').delete().eq('day', h.day))}>삭제</button>}</li>
             ))}
           </ul>
           <p className="hint">등록한 날은 연차에서 차감하지 않습니다. 이미 접수된 신청의 일수는 바뀌지 않습니다.</p>
