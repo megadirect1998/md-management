@@ -1,0 +1,68 @@
+import { createClient } from '@supabase/supabase-js'
+import { useCallback, useEffect, useState } from 'react'
+
+export const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+
+export type Employee = {
+  id: string; name: string; email: string; department: string; hired_on: string
+  is_admin: boolean; active: boolean; must_change_password: boolean
+}
+export type Kind = 'full' | 'am' | 'pm'
+export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled'
+export type Leave = {
+  id: string; employee_id: string; kind: Kind; start_date: string; end_date: string; days: number
+  reason: string; status: Status; decision_note: string; employee: { name: string; department: string }
+}
+export type Balance = {
+  employee_id: string; year_start: string; year_end: string
+  granted: number; adjusted: number; approved: number; pending: number; remaining: number
+}
+export type Holiday = { day: string; name: string }
+
+export const LEAVE_COLUMNS =
+  'id, employee_id, kind, start_date, end_date, days, reason, status, decision_note, employee:employees!employee_id(name, department)'
+export const KIND: Record<Kind, string> = { full: '연차', am: '오전 반차', pm: '오후 반차' }
+export const STATUS: Record<Status, string> = { pending: '대기', approved: '승인', rejected: '반려', cancelled: '취소' }
+
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+const format = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'UTC', ...options })
+export const longDate = (iso: string) => format(iso, { year: 'numeric', month: 'long', day: 'numeric' })
+const shortDate = (iso: string) => format(iso, { year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short' })
+export const period = (l: Leave) =>
+  l.start_date === l.end_date ? shortDate(l.start_date) : `${shortDate(l.start_date)} ~ ${shortDate(l.end_date)}`
+
+type Failure = { message: string; code?: string; context?: unknown }
+
+// P0001은 데이터베이스 함수가 사용자에게 보여주려고 낸 한국어 메시지다.
+export async function messageOf(error: Failure): Promise<string> {
+  if (error.context instanceof Response) {
+    const body = await error.context.json().catch(() => null)
+    if (body?.error) return body.error
+  }
+  if (error.code === 'P0001') return error.message
+  if (error.code === '23505') return '이미 등록되어 있습니다.'
+  console.error(error)
+  return '처리하지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.'
+}
+
+export async function get<T>(query: PromiseLike<{ data: unknown; error: Failure | null }>): Promise<T> {
+  const { data, error } = await query
+  if (error) throw new Error(await messageOf(error))
+  return data as T
+}
+
+export function useData<T>(load: () => Promise<T>, key = '') {
+  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key })
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    let current = true
+    load().then(
+      (data) => current && setState({ key, data }),
+      (e: Error) => current && setState({ key, error: e.message }),
+    )
+    return () => { current = false }
+  }, [key, version])
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
+  return { data: state.key === key ? state.data : undefined, error: state.key === key ? state.error : undefined, reload }
+}

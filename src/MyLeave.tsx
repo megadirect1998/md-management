@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { db, get, KIND, LEAVE_COLUMNS, longDate, period, today, useData, type Balance, type Kind, type Leave } from './lib'
+import { Badge, Dialog, Form, Problem } from './ui'
+
+const balanceOn = (id: string, on: string) =>
+  get<Balance>(db.rpc('leave_balances', { p_on: on }).eq('employee_id', id).single())
+
+export function MyLeave({ id }: { id: string }) {
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+  const { data, error: loadError, reload } = useData(async () => {
+    const [balance, leaves] = await Promise.all([
+      balanceOn(id, today()),
+      get<Leave[]>(db.from('leave_requests').select(LEAVE_COLUMNS).eq('employee_id', id).order('start_date', { ascending: false })),
+    ])
+    return { balance, leaves }
+  })
+  if (loadError) return <Problem text={loadError} />
+  if (!data) return null
+
+  return (
+    <>
+      <Strip b={data.balance} />
+      <button className="primary" onClick={() => setAsking(true)}>연차 신청</button>
+      <h2>신청 내역</h2>
+      <Problem text={error} />
+      {data.leaves.length === 0 && <p className="empty">아직 신청한 연차가 없습니다.</p>}
+      <ul className="rows">
+        {data.leaves.map((l) => (
+          <li key={l.id}>
+            <Badge status={l.status} />
+            <div>
+              <b>{period(l)}</b> {KIND[l.kind]} {l.days}일
+              {l.reason && <p>{l.reason}</p>}
+              {l.decision_note && <p>처리 사유: {l.decision_note}</p>}
+            </div>
+            {l.status === 'pending' && (
+              <button onClick={async () => {
+                if (!confirm(`${period(l)} 신청을 취소할까요?`)) return
+                setError('')
+                await get(db.rpc('set_leave_status', { p_id: l.id, p_status: 'cancelled' })).catch((e) => setError(e.message))
+                reload()
+              }}>신청 취소</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {asking && <Ask id={id} close={() => setAsking(false)} done={() => { setAsking(false); reload() }} />}
+    </>
+  )
+}
+
+/** 하루를 한 칸으로 그린 연차 띠. 반차는 반 칸이 채워진다. */
+function Strip({ b }: { b: Balance }) {
+  const total = b.granted + b.adjusted
+  const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1) * 100
+  return (
+    <section className="strip">
+      <h1>남은 연차 <span>{b.remaining}일</span></h1>
+      <p>{longDate(b.year_end)}까지 사용할 수 있습니다.</p>
+      <div className="cells" aria-hidden="true">
+        {Array.from({ length: Math.max(Math.ceil(total), 0) }, (_, i) => {
+          const used = part(b.approved, i)
+          const held = part(b.approved + b.pending, i)
+          return <i key={i} style={{
+            background: `linear-gradient(90deg, var(--pine) ${used}%, var(--amber) ${used}% ${held}%, #fff ${held}%)`,
+          }} />
+        })}
+      </div>
+      <dl>
+        <div><dt>발생</dt><dd>{b.granted}일</dd></div>
+        {b.adjusted !== 0 && <div><dt>조정</dt><dd>{b.adjusted > 0 && '+'}{b.adjusted}일</dd></div>}
+        <div className="used"><dt>사용</dt><dd>{b.approved}일</dd></div>
+        <div className="held"><dt>승인 대기</dt><dd>{b.pending}일</dd></div>
+      </dl>
+      {b.remaining < 0 && <p>앞으로 발생할 연차를 미리 신청해 음수로 표시됩니다.</p>}
+    </section>
+  )
+}
+
+function Ask({ id, close, done }: { id: string; close: () => void; done: () => void }) {
+  const [kind, setKind] = useState<Kind>('full')
+  const [start, setStart] = useState(today())
+  const [end, setEnd] = useState(today())
+  const last = kind === 'full' ? end : start
+  const valid = start >= today() && last >= start
+  const preview = useData(async () => {
+    if (!valid) return null
+    const [days, balance] = await Promise.all([
+      get<number>(db.rpc('leave_days', { p_kind: kind, p_start: start, p_end: last })), balanceOn(id, start),
+    ])
+    return { days, left: balance.remaining - days }
+  }, `${kind} ${start} ${last}`)
+
+  return (
+    <Dialog title="연차 신청" onClose={close}>
+      <Form label="신청하기" onCancel={close} submit={async ({ reason }) => {
+        await get(db.rpc('request_leave', { p_kind: kind, p_start: start, p_end: last, p_reason: reason }))
+        done()
+      }}>
+        <fieldset>
+          <legend>종류</legend>
+          {(Object.keys(KIND) as Kind[]).map((k) => (
+            <label key={k}><input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />{KIND[k]}</label>
+          ))}
+        </fieldset>
+        <div className="pair">
+          <label>{kind === 'full' ? '시작일' : '날짜'}
+            <input type="date" required min={today()} value={start} onChange={(e) => {
+              setStart(e.target.value)
+              if (e.target.value > end) setEnd(e.target.value)
+            }} />
+          </label>
+          {kind === 'full' && (
+            <label>종료일<input type="date" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+          )}
+        </div>
+        <label>사유(선택)<input name="reason" maxLength={500} /></label>
+        <p className="preview" aria-live="polite">
+          {preview.data ? preview.data.days === 0 ? '선택한 기간은 모두 휴일입니다.'
+            : `${preview.data.days}일이 차감되고 ${preview.data.left}일이 남습니다.` : preview.error ?? '\u00a0'}
+        </p>
+      </Form>
+    </Dialog>
+  )
+}

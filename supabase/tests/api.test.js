@@ -1,0 +1,110 @@
+// 로컬 Supabase(npx supabase start)에서만 실행한다. 테스트 계정을 만들고 지운다.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { after, before, test } from 'node:test'
+import { createClient } from '@supabase/supabase-js'
+
+const env = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { stdio: ['ignore', 'pipe', 'ignore'] }))
+const url = process.env.SUPABASE_URL ?? env.API_URL
+const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const service = createClient(url, env.SERVICE_ROLE_KEY, options)
+const run = Date.now()
+const mail = (n) => `${n}-${run}@example.com`
+const sql = (q) => execFileSync('psql', [env.DB_URL, '-v', 'ON_ERROR_STOP=1', '-qAtc', q])
+
+async function login(email, password) {
+  const c = createClient(url, env.ANON_KEY, options)
+  const { data, error } = await c.auth.signInWithPassword({ email, password })
+  assert.ifError(error)
+  c.id = data.user.id
+  return c
+}
+const create = (c, name) => c.functions.invoke('admin-users', {
+  body: { action: 'create', name, email: mail(name), department: '', hired_on: '2020-01-01' },
+})
+const reject = async (query) => assert.ok((await query).error, '거부되어야 한다')
+
+let admin, kim, lee, leePassword
+const monday = new Date(Date.now() + 9 * 3600e3)
+monday.setUTCDate(monday.getUTCDate() + 8 - (monday.getUTCDay() || 7))
+const day = (n) => new Date(+monday + n * 864e5).toISOString().slice(0, 10)
+
+before(async () => {
+  const { data, error } = await service.auth.admin.createUser({ email: mail('admin'), password: 'admin-pass-1', email_confirm: true })
+  assert.ifError(error)
+  await service.from('employees').insert({ id: data.user.id, name: '관리자', email: mail('admin'), hired_on: '2020-01-01', is_admin: true })
+  admin = await login(mail('admin'), 'admin-pass-1')
+  const made = await Promise.all(['kim', 'lee'].map((n) => create(admin, n)))
+  made.forEach((m) => assert.ifError(m.error))
+  leePassword = made[1].data.password
+  ;[kim, lee] = await Promise.all(['kim', 'lee'].map((n, i) => login(mail(n), made[i].data.password)))
+})
+after(() => {
+  const ids = `select id from auth.users where email like '%-${run}@example.com'`
+  sql(`delete from leave_requests where employee_id in (${ids}); delete from leave_adjustments where employee_id in (${ids});
+    delete from employees where id in (${ids}); delete from auth.users where email like '%-${run}@example.com'`)
+})
+
+test('공개 회원가입은 막혀 있다', async () => {
+  await reject(createClient(url, env.ANON_KEY, options).auth.signUp({ email: mail('x'), password: 'whatever-1' }))
+})
+
+test('직원은 자신의 자료만 보고 권한을 바꾸거나 직접 쓸 수 없다', async () => {
+  const { data: id, error } = await lee.rpc('request_leave', { p_kind: 'am', p_start: day(0), p_end: day(0) })
+  assert.ifError(error)
+  assert.deepEqual((await kim.from('employees').select('id')).data, [{ id: kim.id }])
+  assert.deepEqual((await kim.from('leave_requests').select('id')).data, [])
+  assert.equal((await kim.rpc('leave_balances')).data.length, 1)
+  await reject(lee.rpc('set_leave_status', { p_id: id, p_status: 'approved' }))
+  await reject(kim.rpc('set_leave_status', { p_id: id, p_status: 'cancelled' }))
+  await reject(kim.from('leave_requests').insert({ employee_id: kim.id, kind: 'am', start_date: day(0), end_date: day(0), days: 0.5, status: 'approved' }))
+  await reject(kim.from('leave_adjustments').insert({ employee_id: kim.id, applies_on: day(0), days: 5, reason: 'x' }))
+  await reject(kim.from('holidays').insert({ day: day(0), name: 'x' }))
+  await kim.from('employees').update({ is_admin: true }).eq('id', kim.id)
+  assert.equal((await service.from('employees').select('is_admin').eq('id', kim.id).single()).data.is_admin, false)
+  assert.equal((await create(kim, 'evil')).error.context.status, 403)
+  await reject(createClient(url, env.ANON_KEY, options).from('employees').select('id'))
+})
+
+test('동시에 같은 날을 신청하면 하나만 접수된다', async () => {
+  const all = await Promise.all(Array.from({ length: 5 }, () =>
+    kim.rpc('request_leave', { p_kind: 'full', p_start: day(7), p_end: day(7) })))
+  assert.equal(all.filter((r) => !r.error).length, 1)
+})
+
+test('관리자는 승인, 사유 있는 반려, 승인 취소, 조정을 한다', async () => {
+  const ask = async (n) => {
+    const r = await kim.rpc('request_leave', { p_kind: 'am', p_start: day(n), p_end: day(n) })
+    assert.ifError(r.error)
+    return r.data
+  }
+  const set = (p_id, p_status, p_note = '') => admin.rpc('set_leave_status', { p_id, p_status, p_note })
+  const [a, b] = [await ask(14), await ask(15)]
+  assert.ifError((await set(a, 'approved')).error)
+  await reject(set(a, 'approved'))
+  await reject(kim.rpc('set_leave_status', { p_id: a, p_status: 'cancelled' }))
+  await reject(set(b, 'rejected'))
+  assert.ifError((await set(b, 'rejected', '업무 일정')).error)
+  assert.ifError((await set(a, 'cancelled')).error)
+  assert.ifError((await admin.from('leave_adjustments').insert({ employee_id: kim.id, applies_on: day(0), days: -1.5, reason: '도입 전 사용' })).error)
+  const { data } = await kim.rpc('leave_balances', { p_on: day(0) })
+  assert.equal(data[0].adjusted, -1.5)
+})
+
+test('자신의 관리자 권한은 해제할 수 없다', async () => {
+  await reject(admin.from('employees').update({ is_admin: false }).eq('id', admin.id))
+})
+
+test('중복 이메일은 알리고, 비밀번호를 재발급하면 이전 것은 쓸 수 없다', async () => {
+  assert.equal((await create(admin, 'kim')).error.context.status, 409)
+  const { data, error } = await admin.functions.invoke('admin-users', { body: { action: 'reset', id: lee.id } })
+  assert.ifError(error)
+  await login(mail('lee'), data.password)
+  await assert.rejects(login(mail('lee'), leePassword))
+})
+
+test('퇴사 처리하면 남아 있는 로그인으로 조회와 신청을 할 수 없다', async () => {
+  assert.ifError((await admin.from('employees').update({ active: false }).eq('id', lee.id)).error)
+  assert.deepEqual((await lee.from('leave_requests').select('id')).data, [])
+  await reject(lee.rpc('request_leave', { p_kind: 'full', p_start: day(21), p_end: day(21) }))
+})
