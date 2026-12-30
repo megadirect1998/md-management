@@ -56,3 +56,13 @@ export const EmployeeNo = ({ value, required, autoComplete }: { value?: string; 
     </span>
   </label>
 )
+
+/** 쉼표를 넣어 보여주는 금액 칸. 저장할 때는 amountOf로 숫자만 읽는다. */
+export const Money = ({ name, value, label }: { name: string; value?: number; label: string }) => (
+  <label>{label}
+    <input name={name} defaultValue={value?.toLocaleString('ko-KR')} inputMode="numeric" pattern="[0-9,]*" maxLength={13}
+      title="숫자만 입력하세요." placeholder="예: 3,000,000" autoComplete="off"
+      onBlur={(e) => { if (/^[0-9,]+$/.test(e.target.value)) e.target.value = amountOf(e.target.value).toLocaleString('ko-KR') }} />
+  </label>
+)
+export const amountOf = (typed: string) => Number(typed.replaceAll(',', ''))

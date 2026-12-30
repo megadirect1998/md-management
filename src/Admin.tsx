@@ -3,7 +3,7 @@ import {
   byEmployeeNo, db, fullNo, get, LEAVE_COLUMNS, period, today, useData, won,
   type Employee, type Holiday, type Leave,
 } from './lib'
-import { Badge, Dialog, EmployeeNo, Form, Problem } from './ui'
+import { amountOf, Badge, Dialog, EmployeeNo, Form, Money, Problem } from './ui'
 
 export function Inbox() {
   const [target, setTarget] = useState<{ leave: Leave; status: 'rejected' | 'cancelled' }>()
@@ -187,13 +187,13 @@ function EmployeeForm({ employee: e, self, choices, wage, close, save }: {
   return (
     <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, employee_no, monthly, is_admin, left }) =>
       save({ name: name.trim(), department, job_title, hired_on,
-        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no), Number(monthly))}>
+        ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, employee_no && fullNo(employee_no), amountOf(monthly))}>
       <EmployeeNo value={e?.employee_no ?? undefined} required={!e || !!e.employee_no} />
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
       {chips('department', '부서')}
       {chips('job_title', '직급')}
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>
-      <label>월 통상임금(원, 관리자만 봄)<input name="monthly" type="number" min="1" max="9999999999" step="1" inputMode="numeric" defaultValue={wage} placeholder="비워두면 수당을 계산하지 않습니다" /></label>
+      <Money name="monthly" label="월 통상임금(원, 관리자만 봄)" value={wage} />
       {!self && <label className="check"><input name="is_admin" type="checkbox" defaultChecked={e?.is_admin} />관리자 권한</label>}
       {e && !self && <label className="check"><input name="left" type="checkbox" defaultChecked={!e.active} />퇴사(로그인 차단)</label>}
     </Form>

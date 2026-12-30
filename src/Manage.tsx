@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Choice } from './Admin'
 import { byEmployeeNo, db, get, longDate, sum, today, useData, won, type Balance, type Employee, type Holiday, type Kind } from './lib'
 import { dailyWage, noticeTask, type Step } from './rules'
-import { Dialog, Form, Problem } from './ui'
+import { amountOf, Dialog, Form, Money, Problem } from './ui'
 
 type Notice = { employee_id: string; year_end: string; step: Step; done_on: string; dates: string[] }
 
@@ -241,6 +241,7 @@ function Paper({ r, step, show, reload }: { r: Row; step: Step; show: (step: Ste
 
 export function Payouts() {
   const [paying, setPaying] = useState(false)
+  const [waging, setWaging] = useState(false)
   const [error, setError] = useState('')
   const year = today().slice(0, 4)
   const { data, error: loadError, reload } = useData(async () => {
@@ -263,7 +264,12 @@ export function Payouts() {
   return (
     <>
       <section className="card">
-        <div className="title"><h1>연차수당</h1><button className="primary" onClick={() => setPaying(true)}>수당 지급 입력</button></div>
+        <div className="title"><h1>연차수당</h1>
+          <div className="actions">
+            <button className="primary" onClick={() => setWaging(true)}>월 통상임금 입력</button>
+            <button onClick={() => setPaying(true)}>수당 지급 입력</button>
+          </div>
+        </div>
         <p>남은 연차를 돈으로 줄 때의 금액입니다. 하루 금액 = 월 통상임금 ÷ 209시간 × 8시간</p>
         <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차수당">
           <table>
@@ -283,7 +289,7 @@ export function Payouts() {
             </tbody>
           </table>
         </div>
-        <p className="hint">월 통상임금은 직원 화면의 수정에서 넣습니다. 하루 8시간, 주 40시간 근무 기준이라 근무시간이 다른 직원은 금액을 직접 고쳐 입력하세요.</p>
+        <p className="hint">하루 8시간, 주 40시간 근무 기준이라 근무시간이 다른 직원은 금액을 직접 고쳐 입력하세요.</p>
       </section>
       <section className="card">
         <h2>{year}년 지급 내역</h2>
@@ -303,8 +309,28 @@ export function Payouts() {
           ))}
         </ul>
       </section>
+      {waging && <Wages staff={staff} close={() => setWaging(false)} done={() => { setWaging(false); reload() }} />}
       {paying && <Pay staff={staff.filter((r) => r.b.remaining > 0)} close={() => setPaying(false)} done={() => { setPaying(false); reload() }} />}
     </>
+  )
+}
+
+function Wages({ staff, close, done }: { staff: Row[]; close: () => void; done: () => void }) {
+  return (
+    <Dialog title="월 통상임금 입력" onClose={close}>
+      <p>매달 정해진 대로 주는 기본급과 고정 수당을 더한 금액입니다. 관리자만 볼 수 있습니다.</p>
+      <Form label="저장" onCancel={close} submit={async (values) => {
+        const typed = staff.map((r) => ({ employee_id: r.e.id, monthly: amountOf(values[r.e.id]), before: r.monthly ?? 0 }))
+          .filter((x) => x.monthly !== x.before)
+        const filled = typed.filter((x) => x.monthly > 0).map(({ employee_id, monthly }) => ({ employee_id, monthly }))
+        const cleared = typed.filter((x) => x.monthly === 0).map((x) => x.employee_id)
+        if (filled.length > 0) await get(db.from('employee_wages').upsert(filled))
+        if (cleared.length > 0) await get(db.from('employee_wages').delete().in('employee_id', cleared))
+        done()
+      }}>
+        {staff.map((r) => <Money key={r.e.id} name={r.e.id} label={`${r.e.name} ${r.e.job_title}`} value={r.monthly} />)}
+      </Form>
+    </Dialog>
   )
 }
 
