@@ -1,34 +1,27 @@
 import { useState } from 'react'
 import type { Choice } from './Admin'
 import { byEmployeeNo, db, get, longDate, sum, today, useData, won, type Balance, type Employee, type Holiday, type Kind } from './lib'
-import { dailyWage, noticeTask, type Step } from './rules'
+import { dailyWage } from './rules'
 import { amountOf, Dialog, Form, Money, Problem } from './ui'
 
-type Notice = { employee_id: string; year_end: string; step: Step; done_on: string; dates: string[] }
-
-/** 재직 직원의 이번 근속연도 연차, 하루 금액, 촉진 단계를 한 줄로 묶는다. */
+/** 재직 직원의 이번 근속연도 연차, 하루 금액을 한 줄로 묶는다. */
 export async function loadStaff() {
-  const [employees, balances, wages, notices] = await Promise.all([
+  const [employees, balances, wages] = await Promise.all([
     get<Employee[]>(db.from('employees').select('*').eq('active', true)),
     get<Balance[]>(db.rpc('leave_balances')),
     get<{ employee_id: string; monthly: number }[]>(db.from('employee_wages').select('employee_id, monthly')),
-    get<Notice[]>(db.from('leave_notices').select('employee_id, year_end, step, done_on, dates').gte('year_end', today())),
   ])
   return employees.sort(byEmployeeNo).map((e) => {
     const b = balances.find((x) => x.employee_id === e.id)!
     const monthly = wages.find((w) => w.employee_id === e.id)?.monthly
-    const sent = notices.filter((n) => n.employee_id === e.id && n.year_end === b.year_end)
     return {
-      e, b, sent, monthly, total: b.granted + b.adjusted, daily: monthly && dailyWage(monthly),
-      task: noticeTask(b, Object.fromEntries(sent.map((n) => [n.step, n.done_on])), today()),
+      e, b, monthly, total: b.granted + b.adjusted, daily: monthly && dailyWage(monthly),
     }
   })
 }
 type Row = Awaited<ReturnType<typeof loadStaff>>[number]
 /** 남은 연차를 수당으로 줄 때의 금액. 급여가 없으면 계산하지 않는다. */
 export const leftPay = (r: Row) => (r.daily && r.b.remaining > 0 ? Math.trunc(r.daily * r.b.remaining) : 0)
-
-const Task = ({ task }: { task: Row['task'] }) => task && (task.due ? <b className="due">{task.label}</b> : <>{task.label}</>)
 
 export function Status() {
   const [closing, setClosing] = useState(false)
@@ -41,9 +34,9 @@ export function Status() {
     ['사용', (r) => r.b.approved], ['대기', (r) => r.b.pending], ['수당 지급', (r) => r.b.paid], ['잔여', (r) => r.b.remaining],
   ]
   const download = () => {
-    const lines = [['사번', '이름', '부서', '직급', '입사일', ...columns.map(([name]) => name), '사용 기한', '사용 촉진'],
+    const lines = [['사번', '이름', '부서', '직급', '입사일', ...columns.map(([name]) => name), '사용 기한'],
       ...data.map((r) => [r.e.employee_no ?? '', r.e.name, r.e.department, r.e.job_title, r.e.hired_on,
-        ...columns.map(([, value]) => value(r)), r.b.year_end, r.task?.label ?? ''])]
+        ...columns.map(([, value]) => value(r)), r.b.year_end])]
     // 맨 앞의 BOM이 있어야 엑셀이 한글을 바르게 연다.
     const csv = '\ufeff' + lines.map((l) => l.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\r\n')
     const a = document.createElement('a')
@@ -64,19 +57,19 @@ export function Status() {
       <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차 현황">
         <table>
           <thead>
-            <tr><th>사번</th><th>이름</th><th>부서</th><th>입사일</th>{columns.map(([name]) => <th key={name} className="n">{name}</th>)}<th>사용 기한</th><th>사용 촉진</th></tr>
+            <tr><th>사번</th><th>이름</th><th>부서</th><th>입사일</th>{columns.map(([name]) => <th key={name} className="n">{name}</th>)}<th>사용 기한</th></tr>
           </thead>
           <tbody>
             <tr className="sum">
               <td></td><th scope="row">합계</th><td></td><td></td>
-              {columns.map(([name, value]) => <td key={name} className="n" data-label={name}>{sum(data.map(value))}</td>)}<td></td><td></td>
+              {columns.map(([name, value]) => <td key={name} className="n" data-label={name}>{sum(data.map(value))}</td>)}<td></td>
             </tr>
             {data.map((r) => (
               <tr key={r.e.id}>
                 <td data-label="사번">{r.e.employee_no ?? '미지정'}</td><th scope="row">{r.e.name} {r.e.job_title}</th>
                 <td data-label="부서">{r.e.department}</td><td data-label="입사일">{r.e.hired_on}</td>
                 {columns.map(([name, value]) => <td key={name} className={name === '잔여' ? 'n rest' : 'n'} data-label={name}>{value(r)}</td>)}
-                <td data-label="사용 기한">{r.b.year_end}</td><td><Task task={r.task} /></td>
+                <td data-label="사용 기한">{r.b.year_end}</td>
               </tr>
             ))}
           </tbody>
@@ -125,117 +118,6 @@ function Closing({ staff, close }: { staff: Row[]; close: () => void }) {
         </Form>
       )}
     </Dialog>
-  )
-}
-
-const PAPERS: Record<Step, { tab: string; title: string; done: string }> = {
-  urge: { tab: '사용촉구서', title: '미사용 연차 사용촉구서', done: '직원에게 보냈음' },
-  plan: { tab: '사용계획서', title: '미사용 연차 사용계획서', done: '직원에게 받았음' },
-  assign: { tab: '지정통보서', title: '미사용 연차 사용시기 지정통보서', done: '직원에게 통보했음' },
-}
-
-export function Notices() {
-  const [open, setOpen] = useState<{ id: string; step: Step }>()
-  const { data, error, reload } = useData(loadStaff)
-  if (error) return <Problem text={error} />
-  if (!data) return null
-  const tasks = data.filter((r) => r.task)
-  const row = data.find((r) => r.e.id === open?.id)
-  return (
-    <>
-      <section className="card noprint">
-        <h1>사용 촉진</h1>
-        <p>남은 연차를 쓰도록 알리는 절차입니다. 직원마다 보낼 때가 되면 여기에 나타납니다.</p>
-        {tasks.length === 0 && <p className="empty">지금 할 일이 없습니다.</p>}
-        <ul className="rows tasks">
-          {tasks.map((r) => (
-            <li key={r.e.id}>
-              <div><b>{r.e.name} {r.e.job_title}</b> 잔여 {r.b.remaining}일<p>사용 기한 {longDate(r.b.year_end)}</p></div>
-              <div><Task task={r.task} /><p>{r.task!.note}</p></div>
-              <button onClick={() => setOpen({ id: r.e.id, step: r.task!.step })}>서류 보기</button>
-            </li>
-          ))}
-        </ul>
-        <p className="hint">1년 이상 직원은 기한 6개월 전부터 10일 안에 촉구서를, 2개월 전까지 지정통보서를 보냅니다. 1년 미만 직원은 3개월 전과 1개월 전입니다. 서면으로 전달해야 효력이 있습니다.</p>
-      </section>
-      {row && open && <Paper key={row.e.id + open.step} r={row} step={open.step} show={(step) => setOpen({ id: row.e.id, step })} reload={reload} />}
-    </>
-  )
-}
-
-function Paper({ r, step, show, reload }: { r: Row; step: Step; show: (step: Step) => void; reload: () => void }) {
-  const [error, setError] = useState('')
-  const { e, b } = r
-  const record = r.sent.find((n) => n.step === step)
-  const [dates, setDates] = useState(() => record?.dates ?? Array<string>(Math.max(Math.ceil(b.remaining), 0)).fill(''))
-  const paper = PAPERS[step]
-  const save = async () => {
-    setError('')
-    try {
-      if (record) {
-        if (!confirm('이 기록을 취소할까요?')) return
-        await get(db.from('leave_notices').delete().match({ employee_id: e.id, year_end: b.year_end, step }))
-      } else {
-        if (step === 'assign') {
-          if (dates.some((d) => d < today() || d > b.year_end) || new Set(dates).size < dates.length) {
-            throw new Error('사용 날짜를 오늘부터 사용 기한 사이에서 겹치지 않게 모두 정하세요.')
-          }
-          const holidays = await get<Holiday[]>(db.from('holidays').select('*').in('day', dates))
-          const closed = dates.filter((d) => [0, 6].includes(new Date(d).getUTCDay()) || holidays.some((h) => h.day === d))
-          if (closed.length > 0) throw new Error(`쉬는 날은 정할 수 없습니다: ${closed.map(longDate).join(', ')}`)
-        }
-        await get(db.from('leave_notices').insert({ employee_id: e.id, year_end: b.year_end, step, dates: step === 'assign' ? dates : [] }))
-      }
-      reload()
-    } catch (err) {
-      setError((err as Error).message)
-    }
-  }
-  return (
-    <section className="card paper">
-      <div className="between noprint">
-        <div className="actions">
-          {(Object.keys(PAPERS) as Step[]).map((s) => <button key={s} className={s === step ? 'primary' : ''} aria-pressed={s === step} onClick={() => show(s)}>{PAPERS[s].tab}</button>)}
-        </div>
-        <div className="actions">
-          <button onClick={() => print()}>인쇄</button>
-          <button className={record ? '' : 'primary'} onClick={save}>{record ? `${record.done_on} 기록 취소` : `${paper.done}으로 기록`}</button>
-        </div>
-      </div>
-      <Problem text={error} />
-      <article>
-        <h2>{paper.title}</h2>
-        <h3>직원 정보</h3>
-        <dl className="info">
-          <dt>이름</dt><dd>{e.name}</dd><dt>사번</dt><dd>{e.employee_no}</dd><dt>부서</dt><dd>{e.department}</dd>
-          <dt>직급</dt><dd>{e.job_title}</dd><dt>입사일</dt><dd>{e.hired_on}</dd><dt>사용 기한</dt><dd>{b.year_end}</dd>
-        </dl>
-        <h3>연차 내역</h3>
-        <dl className="info">
-          <dt>올해 연차</dt><dd>{r.total}일</dd><dt>사용과 신청</dt><dd>{b.approved + b.pending}일</dd>
-          <dt>수당 지급</dt><dd>{b.paid}일</dd><dt>잔여</dt><dd><b>{b.remaining}일</b></dd>
-        </dl>
-        <p>{{
-          urge: `근로기준법 제61조에 따라 알려드립니다. 남은 연차 ${b.remaining}일의 사용 날짜를 정해, 이 문서를 받은 날부터 10일 안에 회사에 서면으로 알려주시기 바랍니다. 기한까지 사용하지 않은 연차는 없어지며 수당으로 지급되지 않습니다.`,
-          plan: `남은 연차 ${b.remaining}일을 아래 날짜에 사용하겠습니다.`,
-          assign: `사용 날짜를 알려주지 않으셔서, 근로기준법 제61조에 따라 회사가 남은 연차 ${b.remaining}일의 사용 날짜를 아래와 같이 정해 알려드립니다.`,
-        }[step]}</p>
-        {step !== 'urge' && (
-          <>
-            <h3>사용 날짜</h3>
-            <ol className="dates">
-              {dates.map((d, i) => (
-                <li key={i}>{step === 'plan' ? '월 일'.split(' ').map((u) => <span key={u}>{u}</span>)
-                  : record ? longDate(d)
-                    : <input type="date" aria-label={`사용 날짜 ${i + 1}`} min={today()} max={b.year_end} value={d}
-                        onChange={(ev) => setDates(dates.map((x, k) => (k === i ? ev.target.value : x)))} />}</li>
-              ))}
-            </ol>
-          </>
-        )}
-        <p className="sign">{step === 'plan' ? <>년 &emsp; 월 &emsp; 일<br />{e.name} (서명)</> : <>{longDate(record?.done_on ?? today())}<br />메가다이렉트</>}</p>
-      </article>
-    </section>
   )
 }
 

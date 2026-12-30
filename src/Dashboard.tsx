@@ -30,7 +30,6 @@ export function Dashboard() {
   const total = sum(staff.map((r) => r.total))
   const used = sum(staff.map((r) => r.b.approved))
   const left = sum(staff.map((r) => r.b.remaining))
-  const due = staff.filter((r) => r.task?.due).length
   const pool = Math.max(months[11] + left, 1)
   const rest = sum(staff.map(leftPay))
   const rate = paid + rest > 0 ? Math.round((paid / (paid + rest)) * 100) : 0
@@ -41,7 +40,7 @@ export function Dashboard() {
       <section className="night q"><h2>올해 쓸 수 있는 연차</h2><strong>{total}일</strong><p>직원 {staff.length}명, 입사일 기준</p></section>
       <section className="night q"><h2>사용한 연차</h2><strong>{used}일</strong><p>전체의 {total > 0 ? Math.round((used / total) * 100) : 0}%</p></section>
       <section className="night q"><h2>남은 연차</h2><strong>{left}일</strong><p><a href="#status">연차 현황 열기</a></p></section>
-      <section className="night q"><h2>지금 보낼 서류</h2><strong>{due}건</strong><p><a href="#notices">사용 촉진 열기</a></p></section>
+      <section className="night q"><h2>승인 대기</h2><strong>{data.pending}건</strong><p><a href="#inbox">승인함 열기</a></p></section>
 
       <section className="card h">
         <h2>{year}년 월별 연차 사용 <small>1월부터 쌓인 일수</small></h2>
@@ -75,7 +74,6 @@ export function Dashboard() {
         <ul className="rows">
           <li><div><b>휴가 {off.length}명</b><p>{!data.workday ? '오늘은 휴일입니다' : off.length
             ? off.map((l) => `${l.employee.name}(${l.type.name})`).join(', ') : '휴가자가 없습니다'}</p></div></li>
-          <li><div><b>승인 대기 {data.pending}건</b><p><a href="#inbox">승인함 열기</a></p></div></li>
         </ul>
       </section>
       <section className="card h">

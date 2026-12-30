@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { Calendar, Employees, Inbox } from './Admin'
-import { Notices, Payouts, Settings, Status } from './Manage'
+import { Payouts, Settings, Status } from './Manage'
 import { Dashboard } from './Dashboard'
 import { Icon, Scene } from './decor'
 import logo from './logo.png'
@@ -10,7 +10,7 @@ import { MyLeave } from './MyLeave'
 import { Dialog, EmployeeNo, Form, Problem } from './ui'
 
 const PAGES = {
-  dashboard: '대시보드', status: '연차 현황', notices: '사용 촉진', payouts: '연차수당', inbox: '승인함',
+  dashboard: '대시보드', status: '연차 현황', payouts: '연차수당', inbox: '승인함',
   calendar: '달력', my: '내 연차', employees: '직원', settings: '설정',
 }
 type Page = keyof typeof PAGES
@@ -119,14 +119,13 @@ function Home({ id }: { id: string }) {
       </header>
       <main>
         <div className="banner"><Scene /><p>{PAGES[current]}</p></div>
-        <div className={['dashboard', 'my', 'notices', 'payouts', 'settings'].includes(current) ? 'content' : 'content card'}>
+        <div className={['dashboard', 'my', 'payouts', 'settings'].includes(current) ? 'content' : 'content card'}>
           {current === 'dashboard' && <Dashboard />}
           {current === 'my' && <MyLeave id={id} />}
           {current === 'inbox' && <Inbox />}
           {current === 'employees' && <Employees me={id} />}
           {current === 'calendar' && <Calendar />}
           {current === 'status' && <Status />}
-          {current === 'notices' && <Notices />}
           {current === 'payouts' && <Payouts />}
           {current === 'settings' && <Settings />}
         </div>

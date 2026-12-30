@@ -27,7 +27,7 @@ export type Leave = {
 export type Balance = {
   employee_id: string; year_start: string; year_end: string
   granted: number; added: number; adjusted: number; approved: number; pending: number; paid: number
-  urge_from: string; assign_by: string; remaining: number
+  remaining: number
 }
 export type Holiday = { day: string; name: string }
 
