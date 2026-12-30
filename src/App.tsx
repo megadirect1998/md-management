@@ -121,7 +121,7 @@ function Home({ id }: { id: string }) {
         <div className="banner"><Scene /><p>{PAGES[current]}</p></div>
         <div className={['dashboard', 'my', 'payouts', 'settings'].includes(current) ? 'content' : 'content card'}>
           {current === 'dashboard' && <Dashboard />}
-          {current === 'my' && <MyLeave id={id} />}
+          {current === 'my' && <MyLeave id={id} name={me.data.name} />}
           {current === 'inbox' && <Inbox />}
           {current === 'employees' && <Employees me={id} />}
           {current === 'calendar' && <Calendar />}

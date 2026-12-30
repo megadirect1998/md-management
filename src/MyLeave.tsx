@@ -5,7 +5,7 @@ import { Badge, Dialog, Form, Problem } from './ui'
 const balanceOn = (id: string, on: string) =>
   get<Balance>(db.rpc('leave_balances', { p_on: on }).eq('employee_id', id).single())
 
-export function MyLeave({ id }: { id: string }) {
+export function MyLeave({ id, name }: { id: string; name: string }) {
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
   const { data, error: loadError, reload } = useData(async () => {
@@ -21,7 +21,7 @@ export function MyLeave({ id }: { id: string }) {
 
   return (
     <>
-      <Strip b={data.balance} ask={() => setAsking(true)} />
+      <Strip name={name} b={data.balance} ask={() => setAsking(true)} />
       <section className="card">
         <h2>신청 내역</h2>
         <Problem text={error} />
@@ -53,12 +53,12 @@ export function MyLeave({ id }: { id: string }) {
 }
 
 /** 하루를 한 칸으로 그린 연차 띠. 반차는 반 칸이 채워진다. */
-function Strip({ b, ask }: { b: Balance; ask: () => void }) {
+function Strip({ name, b, ask }: { name: string; b: Balance; ask: () => void }) {
   const total = b.granted + b.adjusted - b.paid
   const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1) * 100
   return (
     <section className="strip night">
-      <h1>남은 연차 <span>{b.remaining}일</span></h1>
+      <h1>{name} 님의 <span className="left">남은 연차 <span>{b.remaining}일</span></span></h1>
       <p>{longDate(b.year_end)}까지 사용할 수 있습니다.</p>
       <div className="cells" aria-hidden="true">
         {Array.from({ length: Math.max(Math.ceil(total), 0) }, (_, i) => {
