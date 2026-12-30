@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'create') {
-      const { name, department, hired_on, is_admin } = body
+      const { name, department, job_title, hired_on, is_admin } = body
       const email = String(body.email ?? '').trim().toLowerCase()
       if (!String(name ?? '').trim() || !email || !hired_on) {
         return json({ error: '이름, 이메일, 입사일을 입력하세요.' }, 400)
@@ -44,7 +44,8 @@ Deno.serve(async (req) => {
         throw created.error
       }
       const { error } = await db.from('employees').insert({
-        id: created.data.user.id, name: name.trim(), email, department: department ?? '', hired_on, is_admin: !!is_admin,
+        id: created.data.user.id, name: name.trim(), email, department: department ?? '',
+        job_title: job_title ?? '', hired_on, is_admin: !!is_admin,
       })
       if (error) {
         await db.auth.admin.deleteUser(created.data.user.id)

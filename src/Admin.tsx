@@ -24,7 +24,7 @@ export function Inbox() {
     <li key={l.id}>
       <Badge status={l.status} />
       <div>
-        <b>{l.employee.name}</b> {l.employee.department}
+        <b>{l.employee.name} {l.employee.job_title}</b> {l.employee.department}
         <p>{period(l)} {KIND[l.kind]} {l.days}일</p>
         {l.reason && <p>사유: {l.reason}</p>}
         {l.decision_note && <p>처리 사유: {l.decision_note}</p>}
@@ -100,14 +100,14 @@ export function Employees({ me }: { me: string }) {
       <div className="scroll" tabIndex={0} role="region" aria-label="직원별 연차 현황">
         <table>
           <thead>
-            <tr><th>이름</th><th>부서</th><th>입사일</th><th className="n">발생</th><th className="n">조정</th>
+            <tr><th>이름</th><th>부서</th><th>직급</th><th>입사일</th><th className="n">발생</th><th className="n">조정</th>
               <th className="n">사용</th><th className="n">대기</th><th className="n">잔여</th><th>사용 기한</th><th><span className="sr">관리</span></th></tr>
           </thead>
           <tbody>
             {data.map(({ e, b }) => (
               <tr key={e.id} className={e.active ? '' : 'left'}>
                 <th scope="row">{e.name}{!e.active && ' (퇴사)'}{e.active && e.is_admin && ' (관리자)'}</th>
-                <td>{e.department}</td><td>{e.hired_on}</td>
+                <td>{e.department}</td><td>{e.job_title}</td><td>{e.hired_on}</td>
                 <td className="n">{b.granted}</td><td className="n">{b.adjusted}</td><td className="n">{b.approved}</td>
                 <td className="n">{b.pending}</td><td className="n"><b>{b.remaining}</b></td><td>{b.year_end}</td>
                 <td className="actions">
@@ -160,12 +160,13 @@ function EmployeeForm({ employee: e, self, close, save }: {
   save: (values: Partial<Employee>, email: string) => Promise<void>
 }) {
   return (
-    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, hired_on, email, is_admin, left }) =>
-      save({ name: name.trim(), department: department.trim(), hired_on,
+    <Form label={e ? '저장' : '등록'} onCancel={close} submit={({ name, department, job_title, hired_on, email, is_admin, left }) =>
+      save({ name: name.trim(), department: department.trim(), job_title: job_title.trim(), hired_on,
         ...(!self && { is_admin: !!is_admin }), ...(e && !self && { active: !left }) }, email)}>
       <label>이름<input name="name" defaultValue={e?.name} pattern=".*\S.*" required /></label>
       {!e && <label>이메일<input name="email" type="email" required /></label>}
       <label>부서<input name="department" defaultValue={e?.department} /></label>
+      <label>직급<input name="job_title" defaultValue={e?.job_title} /></label>
       <label>입사일<input name="hired_on" type="date" defaultValue={e?.hired_on} required /></label>
       {!self && <label className="check"><input name="is_admin" type="checkbox" defaultChecked={e?.is_admin} />관리자 권한</label>}
       {e && !self && <label className="check"><input name="left" type="checkbox" defaultChecked={!e.active} />퇴사(로그인 차단)</label>}

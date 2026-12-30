@@ -20,7 +20,7 @@ async function login(email, password) {
   return c
 }
 const create = (c, name) => c.functions.invoke('admin-users', {
-  body: { action: 'create', name, email: mail(name), department: '', hired_on: '2020-01-01' },
+  body: { action: 'create', name, email: mail(name), department: '', job_title: '대리', hired_on: '2020-01-01' },
 })
 const reject = async (query) => assert.ok((await query).error, '거부되어야 한다')
 
@@ -64,6 +64,13 @@ test('직원은 자신의 자료만 보고 권한을 바꾸거나 직접 쓸 수
   assert.equal((await service.from('employees').select('is_admin').eq('id', kim.id).single()).data.is_admin, false)
   assert.equal((await create(kim, 'evil')).error.context.status, 403)
   await reject(createClient(url, env.ANON_KEY, options).from('employees').select('id'))
+})
+
+test('등록한 직급이 저장되고 관리자가 바꿀 수 있다', async () => {
+  const title = async () => (await kim.from('employees').select('job_title').single()).data.job_title
+  assert.equal(await title(), '대리')
+  assert.ifError((await admin.from('employees').update({ job_title: '과장' }).eq('id', kim.id)).error)
+  assert.equal(await title(), '과장')
 })
 
 test('동시에 같은 날을 신청하면 하나만 접수된다', async () => {

@@ -4,14 +4,14 @@ import { useCallback, useEffect, useState } from 'react'
 export const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
 export type Employee = {
-  id: string; name: string; email: string; department: string; hired_on: string
+  id: string; name: string; email: string; department: string; job_title: string; hired_on: string
   is_admin: boolean; active: boolean; must_change_password: boolean
 }
 export type Kind = 'full' | 'am' | 'pm'
 export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type Leave = {
   id: string; employee_id: string; kind: Kind; start_date: string; end_date: string; days: number
-  reason: string; status: Status; decision_note: string; employee: { name: string; department: string }
+  reason: string; status: Status; decision_note: string; employee: { name: string; department: string; job_title: string }
 }
 export type Balance = {
   employee_id: string; year_start: string; year_end: string
@@ -20,7 +20,7 @@ export type Balance = {
 export type Holiday = { day: string; name: string }
 
 export const LEAVE_COLUMNS =
-  'id, employee_id, kind, start_date, end_date, days, reason, status, decision_note, employee:employees!employee_id(name, department)'
+  'id, employee_id, kind, start_date, end_date, days, reason, status, decision_note, employee:employees!employee_id(name, department, job_title)'
 export const KIND: Record<Kind, string> = { full: '연차', am: '오전 반차', pm: '오후 반차' }
 export const STATUS: Record<Status, string> = { pending: '대기', approved: '승인', rejected: '반려', cancelled: '취소' }
 
