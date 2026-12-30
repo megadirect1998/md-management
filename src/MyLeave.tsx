@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { db, get, LEAVE_COLUMNS, longDate, period, today, useData, type Balance, type Kind, type Leave } from './lib'
-import { CAMERA, Sticker } from './stickers'
+import { Camera, Cloud } from './stickers'
 import { Badge, Dialog, Form, Problem } from './ui'
 
 const balanceOn = (id: string, on: string) =>
@@ -24,7 +24,7 @@ export function MyLeave({ id, name }: { id: string; name: string }) {
     <>
       <Diary name={name} b={data.balance} ask={() => setAsking(true)} />
       <section className="paper">
-        <i className="tape green" /><Sticker n={CAMERA} className="corner" />
+        <i className="tape green" /><Camera />
         <h2>신청 내역</h2>
         <Problem text={error} />
         {data.leaves.length === 0 && <p className="empty">아직 신청한 연차가 없습니다.</p>}
@@ -54,7 +54,7 @@ export function MyLeave({ id, name }: { id: string; name: string }) {
   )
 }
 
-/** 하루가 스티커 한 장이다. 쓴 날에는 도장을 찍고, 하루가 안 되는 나머지는 작게 그린다. */
+/** 하루가 구름 하나다. 쓴 날은 검은 구름, 남은 날은 흰 구름이고 하루가 안 되는 나머지는 작게 그린다. */
 function Diary({ name, b, ask }: { name: string; b: Balance; ask: () => void }) {
   const total = b.granted + b.adjusted - b.paid
   const part = (sum: number, i: number) => Math.min(Math.max(sum - i, 0), 1)
@@ -68,14 +68,12 @@ function Diary({ name, b, ask }: { name: string; b: Balance; ask: () => void }) 
         </div>
         <button className="go" onClick={ask}>연차 신청</button>
       </div>
-      <ul className="stickers" aria-hidden="true">
+      <ul className="clouds" aria-hidden="true">
         {Array.from({ length: Math.max(Math.ceil(total), 0) }, (_, i) => {
-          const size = part(total, i)
           const used = part(b.approved, i)
-          const [state, stamp] = used >= size ? ['spent', '쉼'] : part(b.approved + b.pending, i) > used ? ['waiting', '대기'] : used > 0 ? ['waiting', '일부'] : []
           return (
-            <li key={i} style={{ transform: `rotate(${[-6, 4, -2, 7, -4, 3, -7, 5][i % 8]}deg) scale(${size < 1 ? 0.7 : 1})` }}>
-              <Sticker n={i} className={state} />{stamp && <em className={state}>{stamp}</em>}
+            <li key={i} className={total - i < 1 ? 'small' : undefined}>
+              <Cloud used={used / part(total, i)} />{part(b.approved + b.pending, i) > used && <em>대기</em>}
             </li>
           )
         })}
