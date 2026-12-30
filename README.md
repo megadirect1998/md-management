@@ -13,7 +13,7 @@
    select id, '이름', email, '부서', '2020-01-01', true, false
    from auth.users where email = '이메일';
    ```
-6. `npm ci && npm run build` 후 `dist/`를 정적 호스팅에 올린다.
+6. Cloudflare Pages에 이 저장소를 연결한다. 빌드 명령 `npm run build`, 출력 폴더 `dist`, 환경 변수 없음.
 
 이후 직원은 홈페이지의 직원 화면에서 등록한다. 공휴일은 2027년까지 들어 있으므로 매년 추가한다.
 
